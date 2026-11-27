@@ -21,7 +21,7 @@ from textual.binding import Binding
 from textual.containers import VerticalScroll
 from textual.widgets import Footer, Input, OptionList, Static
 
-from . import __version__, oscompat
+from . import __version__, github, oscompat
 from .commands import BY_NAME, COMMANDS, parse, popup_entries
 from .config import Config
 from .keystore import KEY_NAMES, SecretStore
@@ -29,6 +29,7 @@ from .providers.base import (
     KIND_SUBSCRIPTION,
     Done,
     Error,
+    ModelResolved,
     NativeSession,
     Notice,
     TextDelta,
@@ -41,7 +42,7 @@ from .providers.base import (
 from .providers.cli_engine import find_binary, run_capture
 from .providers.registry import Registry, slug
 from .session import Message, Session
-from .ui.dialogs import HistoryPicker, InfoDialog, PermissionDialog, TextPrompt
+from .ui.dialogs import HistoryPicker, InfoDialog, PermissionDialog, RepoPicker, TextPrompt
 from .ui.model_picker import ModelPicker
 from .ui.settings import SettingsScreen
 from .ui.theme import BUILTIN_PREFERRED, CUSTOM_THEMES, OLD_THEME_NAMES
@@ -112,6 +113,7 @@ class ShrkApp(App):
         self.keys = SecretStore()
         self.registry = Registry(config, self.keys)
         self.cwd = cwd
+        self.launch_cwd = cwd
         self.model_ref = model or config.get("general.default_model", "claude:sonnet")
         self.session = Session(cwd=cwd)
         self.busy = False
@@ -174,11 +176,24 @@ class ShrkApp(App):
         else:
             mode = self.config.get("agent.permission_mode", "ask")
         bar.update_status(
-            icon=p.icon, color=p.color, provider=p.name, model=model, kind=KIND_SHORT.get(p.kind, p.kind),
-            cwd=cwd, usage=self.turn_usage, busy=self.busy, mode=mode,
+            icon=p.icon, color=p.color, provider=p.name, model=self._model_label(p.key, model), kind=KIND_SHORT.get(p.kind, p.kind),
+            cwd=cwd, usage=self.turn_usage, busy=self.busy, mode=mode, repo=self.session.repo,
         )
         placeholder = f"Message {p.name}…   / for commands · ctrl+k model · ctrl+s settings"
         self.query_one("#prompt", PromptInput).placeholder = placeholder
+
+    def _system_prompt(self) -> str:
+        parts = [self.config.get("general.system_prompt", "") or ""]
+        if self.session.repo:
+            parts.append(
+                f"This chat is connected to the GitHub repository {self.session.repo}, "
+                f"checked out at {self.cwd}. Treat it as the project you are working on."
+            )
+        return "\n\n".join(p for p in parts if p)
+
+    def _model_label(self, provider: str, model: str) -> str:
+        exact = self.registry.exact_model(provider, model)
+        return exact if exact == model else f"{exact} ({model})"
 
     # ------------------------------------------------------------ chat helpers
     @property
@@ -200,6 +215,8 @@ class ShrkApp(App):
         self.chat.scroll_end(animate=False)
 
     def new_chat(self) -> None:
+        if getattr(self, "session", None) is not None and self.session.repo:
+            self.cwd = self.launch_cwd  # a repo belongs to the chat it was connected in
         self.session = Session(cwd=self.cwd)
         self.always_allowed.clear()
         self.turn_usage = ""
@@ -312,18 +329,19 @@ class ShrkApp(App):
         provider, model = resolved
         self.session.add(Message("user", text))
         await self.add_widget(UserMessage(text, show_ts=self.config.get("appearance.show_timestamps", False)))
-        widget = AssistantMessage(provider.name, model, provider.color, provider.icon,
+        widget = AssistantMessage(provider.name, self.registry.exact_model(provider.key, model), provider.color, provider.icon,
                                   show_thinking=self.config.get("appearance.show_thinking", True))
         await self.add_widget(widget)
 
         ctx = TurnContext(
             cwd=self.cwd, config=self.config, keys=self.keys, session=self.session,
-            ask_permission=self.ask_permission, system_prompt=self.config.get("general.system_prompt", "") or "",
+            ask_permission=self.ask_permission, system_prompt=self._system_prompt(),
         )
         self.busy = True
         self.update_status()
         started = time.monotonic()
         native_id: str | None = None
+        exact_model = self.registry.exact_model(provider.key, model)
         tools: list[dict[str, Any]] = []
         usage = Usage()
         cancelled = False
@@ -351,6 +369,11 @@ class ShrkApp(App):
                         usage.cost_usd = (usage.cost_usd or 0) + ev.cost_usd
                 elif isinstance(ev, NativeSession):
                     native_id = ev.id
+                elif isinstance(ev, ModelResolved):
+                    exact_model = ev.model
+                    widget.set_model(ev.model)
+                    self.registry.remember_resolved(provider.key, model, ev.model)
+                    self.update_status()
                 elif isinstance(ev, Done):
                     pass
                 if follow:
@@ -372,7 +395,7 @@ class ShrkApp(App):
             if cancelled:
                 foot.append("  · stopped", style="bold yellow")
             await widget.finish(foot)
-            self.session.add(Message("assistant", widget.text, provider.key, model, tools=tools))
+            self.session.add(Message("assistant", widget.text, provider.key, model, tools=tools, exact_model=exact_model))
             if native_id:
                 self.session.mark_seen(provider.key, native_id)
             if self.config.get("general.save_history", True):
@@ -398,6 +421,7 @@ class ShrkApp(App):
             "/model": self.cmd_model,
             "/settings": self.cmd_settings,
             "/login": self.cmd_login,
+            "/repo": self.cmd_repo,
             "/logout": self.cmd_logout,
             "/key": self.cmd_key,
             "/import": self.cmd_import,
@@ -430,7 +454,7 @@ class ShrkApp(App):
         self.model_ref = ref
         t = Text()
         t.append("→ switched to ", style="dim")
-        t.append(f"{p.icon} {p.name} · {model}", style=f"bold {p.color}")
+        t.append(f"{p.icon} {p.name} · {self._model_label(p.key, model)}", style=f"bold {p.color}")
         if self.session.messages and self.config.get("general.carry_context_on_switch", True):
             t.append("  (conversation carries over)", style="dim")
         st = self.registry.cached_status(p.key)
@@ -495,7 +519,7 @@ class ShrkApp(App):
                 await self.chat.mount(UserMessage(m.content, m.ts, self.config.get("appearance.show_timestamps", False)))
             else:
                 p = self.registry.get(m.provider)
-                w = AssistantMessage(p.name if p else m.provider, m.model, p.color if p else "#888", p.icon if p else "●")
+                w = AssistantMessage(p.name if p else m.provider, m.exact_model or m.model, p.color if p else "#888", p.icon if p else "●")
                 await self.chat.mount(w)
                 for tool in m.tools:
                     await w.add_tool("", tool.get("name", ""), tool.get("summary", ""))
@@ -530,8 +554,11 @@ class ShrkApp(App):
     # -- login / keys / import ---------------------------------------------
     async def cmd_login(self, arg: str) -> None:
         key = (arg or "").lower().strip() or self._current_sub()
+        if key in ("github", "gh", "git"):
+            await self.github_login()
+            return
         if key not in ("claude", "chatgpt", "gemini"):
-            self.note("Usage: /login claude | chatgpt | gemini", "warning")
+            self.note("Usage: /login claude | chatgpt | gemini | github", "warning")
             return
         await self.run_login(key)
 
@@ -553,6 +580,13 @@ class ShrkApp(App):
             "chatgpt": "Signing in to ChatGPT. Choose “Sign in with ChatGPT” to use your Plus/Pro plan.",
             "gemini": "The Gemini CLI will open. Pick “Login with Google”, finish in the browser, then type /quit to come back.",
         }[key]
+        await self._run_interactive(p.name, cmd, intro)
+        st = await self.registry.status(key, refresh=True)
+        self.note(Text(f"{p.icon} {p.name}: {'●' if st.ready else '○'} {st.detail}", style="green" if st.ready else "yellow"))
+        self.check_providers()
+
+    async def _run_interactive(self, name: str, cmd: list[str], intro: str) -> None:
+        """Hand the terminal to an interactive sign-in command, then come back."""
         try:
             cmd = oscompat.resolve_command(cmd)
         except OSError as exc:
@@ -561,7 +595,7 @@ class ShrkApp(App):
         try:
             with self.suspend():
                 bold, plain = ("", "") if oscompat.is_windows() else ("\033[1m", "\033[0m")
-                print(f"\n{bold}── shrk · {p.name} sign-in ──{plain}\n{intro}\n")
+                print(f"\n{bold}── shrk · {name} sign-in ──{plain}\n{intro}\n")
                 try:
                     subprocess.run(cmd, cwd=self.cwd)
                 except (OSError, KeyboardInterrupt) as exc:
@@ -571,10 +605,7 @@ class ShrkApp(App):
                 except (EOFError, KeyboardInterrupt):
                     pass
         except SuspendNotSupported:
-            await self._login_elsewhere(p.name, cmd, intro)
-        st = await self.registry.status(key, refresh=True)
-        self.note(Text(f"{p.icon} {p.name}: {'●' if st.ready else '○'} {st.detail}", style="green" if st.ready else "yellow"))
-        self.check_providers()
+            await self._login_elsewhere(name, cmd, intro)
 
     async def _login_elsewhere(self, name: str, cmd: list[str], intro: str) -> None:
         """Fallback when this terminal can't be handed over: on Windows run the
@@ -588,6 +619,91 @@ class ShrkApp(App):
             await asyncio.to_thread(proc.wait)
         except OSError as exc:
             self.note(str(exc), "error")
+
+    # -- GitHub repos -------------------------------------------------------
+    async def github_login(self) -> bool:
+        gh = github.gh_binary()
+        if not gh:
+            self.note(github.GH_INSTALL_HINT, "warning")
+            return False
+        ok, who = await github.auth_status()
+        if ok:
+            self.note(f"GitHub: signed in as {who}")
+            return True
+        await self._run_interactive(
+            "GitHub",
+            [gh, "auth", "login", "--hostname", "github.com", "--git-protocol", "https", "--web"],
+            "Signing in to GitHub. Copy the one-time code, finish in the browser, then come back.",
+        )
+        ok, who = await github.auth_status()
+        self.note(f"GitHub: {'● signed in as ' + who if ok else '○ not signed in'}", "info" if ok else "warning")
+        return ok
+
+    async def cmd_repo(self, arg: str) -> None:
+        arg = arg.strip()
+        if arg.lower() in ("off", "none", "disconnect", "unlink"):
+            self.unlink_repo()
+            return
+        if arg.lower() in ("login", "signin", "sign-in"):
+            await self.github_login()
+            return
+        if arg:
+            repo = github.parse_repo(arg)
+            if not repo:
+                self.note("Usage: /repo owner/name · /repo https://github.com/owner/name · /repo off", "warning")
+                return
+            await self.link_repo(repo)
+            return
+        # no argument: sign in if needed, then pick from your repos
+        ok, who = await github.auth_status()
+        if not ok:
+            if not github.gh_binary():
+                self.note(github.GH_INSTALL_HINT, "warning")
+                return
+            if not await self.github_login():
+                return
+            ok, who = await github.auth_status()
+        self.note(Text("loading your GitHub repos…", style="dim italic"))
+        repos = await github.list_repos()
+
+        def done(choice: str | None) -> None:
+            if choice:
+                repo = github.parse_repo(choice)
+                if repo:
+                    self.run_worker(self.link_repo(repo), group="repo")
+                else:
+                    self.note(f"Not a GitHub repo: {choice}", "warning")
+
+        self.push_screen(RepoPicker(repos, who, self.session.repo), done)
+
+    async def link_repo(self, repo: str) -> None:
+        self.note(Text(f"connecting {repo}…", style="dim italic"))
+        path, what = await github.ensure_checkout(repo, self.cwd, self.config.get("github.repos_dir", "") or "")
+        if not path:
+            self.note(f"Couldn't connect {repo}: {what}", "error")
+            return
+        self.session.repo = repo
+        self.cwd = path
+        self.session.cwd = path
+        self.session.native.clear()  # engines are tied to a directory
+        t = Text()
+        t.append("⎇ ", style="bold")
+        t.append(repo, style="bold")
+        t.append(f"  connected to this chat · {what}", style="dim")
+        self.note(t)
+        self.update_status()
+
+    def unlink_repo(self) -> None:
+        if not self.session.repo:
+            self.note("This chat isn't connected to a repo.")
+            return
+        old = self.session.repo
+        self.session.repo = ""
+        self.cwd = self.launch_cwd
+        self.session.cwd = self.cwd
+        self.session.native.clear()
+        self.note(f"Disconnected {old}. Working directory: {self.cwd}")
+        self.update_status()
 
     async def cmd_logout(self, arg: str) -> None:
         await self.run_logout((arg or self._current_sub()).lower())

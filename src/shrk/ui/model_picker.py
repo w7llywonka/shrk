@@ -137,11 +137,15 @@ class ModelPicker(ModalScreen[str | None]):
                 t = Text("    ")
                 is_current = m.ref == self.current
                 t.append("✓ " if is_current else "  ", style="bold green")
-                t.append(m.label, style="bold" if ready else "")
-                if m.label != m.id:
-                    t.append(f"  {m.id}", style="dim")
+                # exact model id first, friendly name and notes after it
+                exact = self.registry.exact_model(p.key, m.id)
+                t.append(exact, style="bold")
+                if exact != m.id:
+                    t.append(f"  ({m.id})", style="dim")
+                if m.label and m.label not in (m.id, exact):
+                    t.append(f"  {m.label}", style="")
                 if m.note:
-                    t.append(f"  {m.note}", style="dim italic")
+                    t.append(f"  · {m.note}", style="dim italic")
                 ol.add_option(Option(t, id=m.ref))
                 if query:
                     rank = sc

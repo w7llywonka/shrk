@@ -8,7 +8,6 @@
     linux: {
       label: "Download for Linux",
       href: REL + "shrk-linux-x86_64.tar.gz",
-      note: "Standalone x86_64 build (.tar.gz). Or install with the one-liner below.",
       prompt: "$",
       cmd: "curl -fsSL https://shrk.online/install.sh | bash",
       cmdLabel: "Linux one-liner.",
@@ -17,7 +16,6 @@
     windows: {
       label: "Download for Windows",
       href: REL + "shrk-windows-x86_64.zip",
-      note: "Standalone x86_64 build (.zip). Or install with the PowerShell one-liner below.",
       prompt: "PS>",
       cmd: "irm https://shrk.online/install.ps1 | iex",
       cmdLabel: "PowerShell one-liner.",
@@ -26,7 +24,6 @@
     mac: {
       label: "Install on macOS",
       href: "#install",
-      note: "On macOS, shrk installs with pipx (Python 3.10+).",
       prompt: "$",
       cmd: "pipx install git+https://github.com/w7llywonka/shrk",
       cmdLabel: "Install with pipx.",
@@ -86,7 +83,6 @@
     var btn = document.getElementById("download-btn");
     document.getElementById("download-label").textContent = info.label;
     btn.setAttribute("href", info.href);
-    document.getElementById("download-note").textContent = info.note;
     document.getElementById("hero-prompt").textContent = info.prompt;
     document.getElementById("hero-cmd-text").textContent = info.cmd;
     var lbl = document.getElementById("hero-cmd-label");
@@ -159,10 +155,6 @@
       });
     });
   });
-
-  // keep the hero copy-button label in sync with the detected command
-  var heroBtn = document.querySelector('[data-copy-target="hero-cmd-text"]');
-  if (heroBtn) heroBtn.setAttribute("aria-label", "Copy command: " + document.getElementById("hero-cmd-text").textContent);
 
   /* ---------------------------------------------------------------- pixel waves
      Same shape as the Waves widget in src/shrk/ui/widgets.py: two sines,

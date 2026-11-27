@@ -29,12 +29,14 @@ class Message:
     model: str = ""
     ts: float = field(default_factory=time.time)
     tools: list[dict[str, Any]] = field(default_factory=list)  # summary of tool calls
+    exact_model: str = ""  # what the provider actually ran, e.g. claude-opus-5-5
 
 
 @dataclass
 class Session:
     id: str = field(default_factory=lambda: time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6])
     cwd: str = ""
+    repo: str = ""  # GitHub owner/name this chat is connected to (/repo)
     created: float = field(default_factory=time.time)
     messages: list[Message] = field(default_factory=list)
     # provider key -> {"id": native session id, "seen": number of messages it has seen}

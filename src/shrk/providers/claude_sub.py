@@ -7,10 +7,13 @@ claude.ai account. Conversation continuity uses `--resume <session_id>`.
 from __future__ import annotations
 
 import json
+import re
 from typing import Any, AsyncIterator
 
+from ..config import DEFAULTS
 from ..session import render_transcript
 from .base import (
+    ModelResolved,
     Done,
     Error,
     Event,
@@ -34,6 +37,25 @@ MODEL_NOTES = {
     "sonnet": "fast + smart",
     "haiku": "fastest",
 }
+
+OLD_ALIAS_DEFAULT = ["fable", "opus", "sonnet", "haiku"]
+
+
+def pretty_name(model_id: str) -> str:
+    """claude-opus-5-5 -> Opus 5.5, claude-fable-5-2 -> Fable 5.2."""
+    m = re.match(r"claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?(\[1m\])?$", model_id)
+    if not m:
+        return model_id.capitalize() if model_id.isalpha() else model_id
+    family, major, minor, big = m.groups()
+    name = f"{family.capitalize()} {major}" + (f".{minor}" if minor else "")
+    return name + (" (1M context)" if big else "")
+
+
+def family_of(model_id: str) -> str:
+    for fam in MODEL_NOTES:
+        if fam in model_id:
+            return fam
+    return ""
 
 
 class ClaudeSubscription(CliProvider):
@@ -64,10 +86,14 @@ class ClaudeSubscription(CliProvider):
         return Status(True, f"signed in · {plan}")
 
     async def list_models(self) -> list[ModelInfo]:
-        return [
-            ModelInfo(self.key, m, m.capitalize() if m.isalpha() else m, MODEL_NOTES.get(m, ""))
-            for m in self.cfg("models", [])
-        ]
+        models = list(self.cfg("models", []) or [])
+        if models == OLD_ALIAS_DEFAULT:  # settings saved before exact ids were the default
+            models = list(DEFAULTS["subscriptions"]["claude"]["models"])
+        out = []
+        for m in models:
+            fam = family_of(m)
+            out.append(ModelInfo(self.key, m, pretty_name(m), MODEL_NOTES.get(fam, "")))
+        return out
 
     def build_argv(self, model: str, resume: str | None, ctx: TurnContext) -> list[str]:
         argv = [
@@ -122,6 +148,8 @@ class ClaudeStreamParser:
         if t == "system" and obj.get("subtype") == "init":
             if obj.get("session_id"):
                 out.append(NativeSession(obj["session_id"]))
+            if obj.get("model"):
+                out.append(ModelResolved(str(obj["model"])))
         elif t == "stream_event":
             ev = obj.get("event", {})
             if ev.get("type") == "content_block_delta":

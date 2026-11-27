@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import time
+from pathlib import Path
 from typing import Any, AsyncIterator
 
 from ..config import DATA_DIR
@@ -100,11 +101,26 @@ class ChatGPTSubscription(CliProvider):
             for m in listed
         ]
 
+    def configured_default(self, catalog: list[ModelInfo]) -> str:
+        """The model `codex` uses when none is given: `model` in
+        ~/.codex/config.toml, else the top entry of the account's catalog."""
+        try:
+            import tomllib
+
+            cfg = tomllib.loads((Path.home() / ".codex" / "config.toml").read_text(encoding="utf-8"))
+            if isinstance(cfg.get("model"), str) and cfg["model"]:
+                return cfg["model"]
+        except (OSError, ValueError):
+            pass
+        return catalog[0].id if catalog else ""
+
     async def list_models(self) -> list[ModelInfo]:
-        out = [ModelInfo(self.key, "default", "Default (Codex picks)")]
         catalog = await self.fetch_catalog()
+        default = self.configured_default(catalog)
+        out = [ModelInfo(self.key, "default", f"Default → {default}" if default else "Default (Codex picks)", "Codex default")]
         out += catalog
         known = {m.id for m in out}
+        self._default_model = default
         for m in self.cfg("models", []) or []:
             if m in known or (catalog and m in self.OLD_GUESSES):
                 continue

@@ -149,3 +149,73 @@ class InfoDialog(ModalScreen[None]):
             with VerticalScroll():
                 yield Static(self.body)
             yield Static(Text("esc to close", style="dim"), classes="dialog-hint")
+
+
+class RepoPicker(ModalScreen[str | None]):
+    """Pick one of your GitHub repos (or type owner/name)."""
+
+    BINDINGS = [
+        Binding("escape", "dismiss(None)", "Close"),
+        Binding("down", "move(1)", show=False),
+        Binding("up", "move(-1)", show=False),
+    ]
+
+    def __init__(self, repos: list[dict], account: str, current: str = "") -> None:
+        super().__init__(classes="modal")
+        self.repos = repos
+        self.account = account
+        self.current = current
+
+    def compose(self) -> ComposeResult:
+        with Vertical(classes="dialog", id="repo-picker"):
+            yield Static(Text(f"Connect a GitHub repo  ·  signed in as {self.account}", style="bold"), classes="dialog-title")
+            yield Input(placeholder="Search your repos, or type owner/name", id="repo-search")
+            yield OptionList(id="repo-list")
+            yield Static(Text("enter connect · esc close · the chat will work inside this repo", style="dim"), classes="dialog-hint")
+
+    def on_mount(self) -> None:
+        self._fill("")
+
+    def _fill(self, query: str) -> None:
+        ol = self.query_one("#repo-list", OptionList)
+        ol.clear_options()
+        q = query.lower().strip()
+        for r in self.repos:
+            name = r.get("nameWithOwner", "")
+            desc = r.get("description") or ""
+            if q and q not in name.lower() and q not in desc.lower():
+                continue
+            t = Text()
+            t.append("✓ " if name == self.current else "  ", style="bold green")
+            t.append(name, style="bold")
+            if r.get("isPrivate"):
+                t.append("  private", style="dim italic")
+            if desc:
+                t.append(f"  {desc[:70]}", style="dim")
+            ol.add_option(Option(t, id=name))
+        if ol.option_count:
+            ol.highlighted = 0
+        elif not self.repos:
+            ol.add_option(Option(Text("No repos found. Type owner/name to connect any repo.", style="dim"), disabled=True))
+
+    @on(Input.Changed, "#repo-search")
+    def _search(self, event: Input.Changed) -> None:
+        self._fill(event.value)
+
+    @on(Input.Submitted, "#repo-search")
+    def _submit(self, event: Input.Submitted) -> None:
+        ol = self.query_one("#repo-list", OptionList)
+        typed = event.value.strip()
+        if "/" in typed and (ol.highlighted_option is None or ol.highlighted_option.id != typed):
+            self.dismiss(typed)
+        elif ol.highlighted_option is not None and ol.highlighted_option.id:
+            self.dismiss(ol.highlighted_option.id)
+
+    @on(OptionList.OptionSelected, "#repo-list")
+    def _selected(self, event: OptionList.OptionSelected) -> None:
+        if event.option.id:
+            self.dismiss(event.option.id)
+
+    def action_move(self, delta: int) -> None:
+        ol = self.query_one("#repo-list", OptionList)
+        ol.action_cursor_down() if delta > 0 else ol.action_cursor_up()

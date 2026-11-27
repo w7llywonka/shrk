@@ -54,17 +54,15 @@
       <nav aria-label="Main">
         <ul class="nav-list">
           <li><a href="#features">Features</a></li>
-          <li><a href="#subscriptions">Subscriptions</a></li>
-          <li><a href="#install">Install</a></li>
+          <li class="nav-keep"><a href="#install">Install</a></li>
           <li><a href="#faq">FAQ</a></li>
-          <li><a class="nav-gh" href="https://github.com/w7llywonka/shrk">GitHub</a></li>
+          <li class="nav-keep"><a class="nav-gh" href="https://github.com/w7llywonka/shrk">GitHub</a></li>
         </ul>
       </nav>
     </div>
   </header>
 
   <main id="main">
-    <!-- ============================== HERO -->
     <section class="hero" id="top" aria-labelledby="hero-title">
       <div class="wrap hero-inner">
         <div class="hero-art" aria-hidden="true">
@@ -76,347 +74,150 @@
             <img class="hero-word" src="assets/img/wordmark.svg" alt="shrk" width="448" height="128">
           </h1>
           <p class="tagline">One terminal for every model you pay for.</p>
-          <p class="lede">
-            Claude, ChatGPT, Gemini, OpenRouter and local models in one TUI.
-            Pick a model with <code>/model</code>, switch mid-conversation, and the conversation comes with you.
-          </p>
 
-          <div class="cta">
-            <a class="btn btn-primary" id="download-btn" href="#install">
-              <span class="btn-icon" aria-hidden="true">&#8595;</span>
-              <span id="download-label">Download shrk</span>
-            </a>
-            <a class="btn btn-ghost" href="https://github.com/w7llywonka/shrk">View on GitHub</a>
-          </div>
-          <p class="cta-note" id="download-note">Free and open source (MIT). Linux and Windows builds, or any OS with Python&nbsp;3.10+ via pipx.</p>
+          <a class="btn btn-primary" id="download-btn" href="#install">
+            <span class="btn-icon" aria-hidden="true">&#8595;</span>
+            <span id="download-label">Download shrk</span>
+          </a>
 
-          <div class="cmd hero-cmd" data-copy-group>
+          <div class="cmd hero-cmd">
             <span class="cmd-prompt" aria-hidden="true" id="hero-prompt">$</span>
             <code id="hero-cmd-text">curl -fsSL https://shrk.online/install.sh | bash</code>
             <button class="copy-btn" type="button" data-copy-target="hero-cmd-text">Copy</button>
           </div>
-          <p class="hero-cmd-label" id="hero-cmd-label">Linux one-liner. <a href="#install">Other ways to install</a></p>
+          <p class="hero-cmd-label" id="hero-cmd-label">Linux one-liner. <a href="#install">Other ways</a></p>
         </div>
       </div>
       <canvas class="waves" data-waves aria-hidden="true"></canvas>
     </section>
 
-    <!-- ============================== DEMO -->
-    <section class="section demo" id="demo" aria-labelledby="demo-title">
+    <section class="section" id="features" aria-labelledby="features-title">
       <div class="wrap">
-        <p class="kicker">&gt; a look inside</p>
-        <h2 id="demo-title">It&rsquo;s just your terminal, with every model in it</h2>
-        <p class="section-lede">Subscriptions, API keys and local servers show up side by side. A status card tells you what&rsquo;s ready and what still needs setting up.</p>
-
-        <div class="tabs shots" data-tabs>
-          <div class="tablist" role="tablist" aria-label="Screenshots">
-            <button role="tab" type="button" id="shot-tab-chat" aria-controls="shot-chat" aria-selected="true">Chat</button>
-            <button role="tab" type="button" id="shot-tab-model" aria-controls="shot-model" aria-selected="false" tabindex="-1"><code>/model</code> picker</button>
-          </div>
-          <div class="tabpanel" role="tabpanel" id="shot-chat" aria-labelledby="shot-tab-chat" tabindex="0">
-            <figure class="shot">
-              <a href="assets/screenshots/chat.svg" title="Open full-size screenshot"><img src="assets/screenshots/chat.svg" width="1360" height="1172" decoding="async"
-                   alt="The shrk terminal app: the pixel shark and wordmark at the top, status cards showing Claude signed in, ChatGPT logged in, Gemini signed in with Google, and an Ollama local server running. Below, the user asks how slash commands are parsed and a local llama3.2 model answers after running a search tool. An animated wave bar sits above the message box."></a>
-            </figure>
-          </div>
-          <div class="tabpanel" role="tabpanel" id="shot-model" aria-labelledby="shot-tab-model" tabindex="0" hidden>
-            <figure class="shot">
-              <a href="assets/screenshots/model-picker.svg" title="Open full-size screenshot"><img src="assets/screenshots/model-picker.svg" width="1360" height="1172" loading="lazy" decoding="async"
-                   alt="The shrk Switch model dialog: a search box above a list grouped by provider. Claude subscription with Fable, Opus, Sonnet and Haiku; ChatGPT subscription with Default (Codex picks); Gemini subscription with Default, gemini-2.5-pro and gemini-2.5-flash; and the Ollama local server with llama3.2:latest selected."></a>
-            </figure>
-          </div>
-        </div>
-        <p class="shot-caption">Screenshots rendered from the real app running headless. The conversation is a demo.</p>
-      </div>
-    </section>
-
-    <!-- ============================== FEATURES -->
-    <section class="section features" id="features" aria-labelledby="features-title">
-      <div class="wrap">
-        <p class="kicker">&gt; what it does</p>
-        <h2 id="features-title">One window instead of four apps</h2>
-        <ul class="feature-grid">
-          <li class="card">
-            <h3><span class="glyph" aria-hidden="true">&#8644;</span> <span>Switch models mid-chat</span></h3>
-            <p>Open the picker with <code>/model</code> or <kbd>ctrl</kbd>+<kbd>k</kbd>, or jump straight there with a ref like <code>/model claude:opus</code>. The conversation carries over to the new model.</p>
-          </li>
-          <li class="card">
-            <h3><span class="glyph" aria-hidden="true">&#9733;</span> <span>Use the plans you already pay for</span></h3>
-            <p>Claude Pro/Max, ChatGPT Plus/Pro and Google accounts work through each provider&rsquo;s official CLI, running in the background. Nothing is billed per token.</p>
-          </li>
-          <li class="card">
-            <h3><span class="glyph" aria-hidden="true">&#9919;</span> <span>Or bring API keys</span></h3>
-            <p>Anthropic, OpenAI, Gemini (AI Studio) and OpenRouter. Add one with <code>/key &lt;provider&gt;</code> or in <code>/settings</code>. Keys go to your system keyring when it&rsquo;s available.</p>
-          </li>
-          <li class="card">
-            <h3><span class="glyph" aria-hidden="true">&#8962;</span> <span>Local models</span></h3>
-            <p>Any OpenAI-compatible server: Ollama, LM Studio, llama.cpp, vLLM. <code>/import model.gguf</code> loads a GGUF file into Ollama; <code>/import http://host:port/v1</code> adds a server.</p>
-          </li>
-          <li class="card">
-            <h3><span class="glyph" aria-hidden="true">&#9881;</span> <span>Tools, with your permission</span></h3>
-            <p>API and local models get read, list, search, write, edit and bash tools in the working directory. shrk asks first every time: <em>allow</em>, <em>always</em> or <em>deny</em>.</p>
-          </li>
-          <li class="card">
-            <h3><span class="glyph" aria-hidden="true">&#9776;</span> <span>Everything in <code>/settings</code></span></h3>
-            <p>General, appearance, subscriptions, API keys, local models, agent permissions, shortcuts and the raw TOML, all editable from inside the app (<kbd>ctrl</kbd>+<kbd>s</kbd>).</p>
-          </li>
-          <li class="card">
-            <h3><span class="glyph" aria-hidden="true">&#8776;</span> <span>Themes and waves</span></h3>
-            <p><code>shrk</code> (ocean, the default), <code>shrk-light</code> and <code>shrk-reef</code>, plus Textual&rsquo;s built-ins like tokyo-night, nord and dracula. The wave bar speeds up while a model works; turn animations off any time.</p>
-          </li>
-          <li class="card">
-            <h3><span class="glyph" aria-hidden="true">&#9000;</span> <span>Keyboard first</span></h3>
-            <p><kbd>esc</kbd> stops a reply, <kbd>ctrl</kbd>+<kbd>p</kbd> opens the command palette, and <code>/</code> pops up every command. Rebind the shortcuts in <code>/settings</code> &rarr; Shortcuts.</p>
-          </li>
-          <li class="card">
-            <h3><span class="glyph" aria-hidden="true">&#8635;</span> <span>History and a doctor</span></h3>
-            <p>Conversations are saved locally; resume one with <code>/history</code> (<kbd>ctrl</kbd>+<kbd>r</kbd>). <code>shrk --doctor</code> checks every provider without opening the UI.</p>
-          </li>
+        <h2 id="features-title"><span class="prompt" aria-hidden="true">&gt;</span> What it does</h2>
+        <ul class="points">
+          <li><span class="glyph" aria-hidden="true">&#9733;</span><strong>Every model</strong> Claude, ChatGPT, Gemini, OpenRouter, local</li>
+          <li><span class="glyph" aria-hidden="true">&#8644;</span><strong>Switch mid-chat</strong> <code>/model</code>, and the chat comes along</li>
+          <li><span class="glyph" aria-hidden="true">&#9881;</span><strong>Works on your code</strong> Reads and edits files, asks first</li>
+          <li><span class="glyph" aria-hidden="true">&#8962;</span><strong>Runs offline</strong> With Ollama, LM Studio and friends</li>
         </ul>
+
+        <p class="subs" id="subscriptions">Uses your existing Claude, ChatGPT and Google plans through their official CLIs. No API bills.</p>
+
+        <figure class="shot">
+          <img src="assets/screenshots/chat.svg" width="1360" height="1172" decoding="async"
+               alt="The shrk terminal app: the pixel shark and wordmark at the top, status cards showing Claude signed in, ChatGPT logged in, Gemini signed in with Google, and an Ollama local server running. Below, the user asks how slash commands are parsed and a local llama3.2 model answers after running a search tool. An animated wave bar sits above the message box.">
+        </figure>
       </div>
     </section>
 
-    <!-- ============================== SUBSCRIPTIONS -->
-    <section class="section subs" id="subscriptions" aria-labelledby="subs-title">
-      <div class="wrap">
-        <p class="kicker">&gt; how subscriptions work</p>
-        <h2 id="subs-title">Your plans, through the official CLIs</h2>
-        <p class="section-lede">
-          shrk doesn&rsquo;t copy login tokens or talk to private endpoints. For a subscription, it runs that company&rsquo;s own command-line tool headless in the background and shows the result in one UI.
-          You never have to open those CLIs yourself.
-        </p>
-
-        <div class="flow" role="img" aria-label="Diagram: you type in shrk; shrk runs the official CLI (Claude Code, Codex CLI or Gemini CLI) in the background; the CLI talks to the provider using your subscription.">
-          <div class="flow-step"><span class="flow-k">you</span><span class="flow-v">type in shrk</span></div>
-          <div class="flow-arrow" aria-hidden="true">&#9472;&#9472;&#9654;</div>
-          <div class="flow-step"><span class="flow-k">shrk</span><span class="flow-v">runs the official CLI, headless</span></div>
-          <div class="flow-arrow" aria-hidden="true">&#9472;&#9472;&#9654;</div>
-          <div class="flow-step"><span class="flow-k">provider</span><span class="flow-v">bills your plan, as usual</span></div>
-        </div>
-
-        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="subs-table-caption">
-          <table class="subs-table stack">
-            <caption id="subs-table-caption">Subscriptions and the engines shrk uses for them</caption>
-            <thead>
-              <tr><th scope="col">Plan</th><th scope="col">Engine shrk runs</th><th scope="col">Sign in from shrk</th></tr>
-            </thead>
-            <tbody>
-              <tr><th scope="row">Claude (Pro / Max)</th><td data-label="Engine">Claude Code (<code>claude</code>)</td><td data-label="Sign in"><code>/login claude</code></td></tr>
-              <tr><th scope="row">ChatGPT (Plus / Pro / Team)</th><td data-label="Engine">OpenAI Codex CLI (<code>codex</code>)</td><td data-label="Sign in"><code>/login chatgpt</code></td></tr>
-              <tr><th scope="row">Gemini (Google account / AI Pro)</th><td data-label="Engine">Google Gemini CLI (<code>gemini</code>)</td><td data-label="Sign in"><code>/login gemini</code></td></tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div class="callout">
-          <p><strong>Why it works this way:</strong> the official CLIs are the supported way to use these plans outside their own apps. Copying login tokens into a third-party client breaks the providers&rsquo; terms and can get an account blocked, so shrk never does it.</p>
-          <p>Each engine keeps its own permission controls, which you set in <code>/settings</code> &rarr; Subscriptions: Claude&rsquo;s permission mode, Codex&rsquo;s sandbox and Gemini&rsquo;s approval mode.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- ============================== INSTALL -->
     <section class="section install" id="install" aria-labelledby="install-title">
-      <div class="wrap">
-        <p class="kicker">&gt; install</p>
-        <h2 id="install-title">Get shrk in one line</h2>
-
-        <ol class="steps">
-          <li class="step">
-            <h3><span class="step-n" aria-hidden="true">1</span> Install shrk</h3>
-
-            <div class="tabs" data-tabs data-os-tabs>
-              <div class="tablist" role="tablist" aria-label="Install method">
-                <button role="tab" type="button" id="tab-linux" aria-controls="panel-linux" aria-selected="true" data-os="linux">Linux</button>
-                <button role="tab" type="button" id="tab-windows" aria-controls="panel-windows" aria-selected="false" tabindex="-1" data-os="windows">Windows</button>
-                <button role="tab" type="button" id="tab-pipx" aria-controls="panel-pipx" aria-selected="false" tabindex="-1" data-os="mac">macOS / pipx</button>
-              </div>
-
-              <div class="tabpanel" role="tabpanel" id="panel-linux" aria-labelledby="tab-linux" tabindex="0">
-                <p>Paste into a terminal:</p>
-                <div class="cmd">
-                  <span class="cmd-prompt" aria-hidden="true">$</span>
-                  <code id="cmd-linux">curl -fsSL https://shrk.online/install.sh | bash</code>
-                  <button class="copy-btn" type="button" data-copy-target="cmd-linux">Copy</button>
-                </div>
-                <p class="alt">Prefer a standalone binary? <a class="dl-link" href="https://github.com/w7llywonka/shrk/releases/latest/download/shrk-linux-x86_64.tar.gz">shrk-linux-x86_64.tar.gz</a> (x86_64). Want to read the script first? <a href="install.sh">install.sh</a></p>
-              </div>
-
-              <div class="tabpanel" role="tabpanel" id="panel-windows" aria-labelledby="tab-windows" tabindex="0" hidden>
-                <p>Paste into PowerShell:</p>
-                <div class="cmd">
-                  <span class="cmd-prompt" aria-hidden="true">PS&gt;</span>
-                  <code id="cmd-windows">irm https://shrk.online/install.ps1 | iex</code>
-                  <button class="copy-btn" type="button" data-copy-target="cmd-windows">Copy</button>
-                </div>
-                <p class="alt">Prefer a standalone binary? <a class="dl-link" href="https://github.com/w7llywonka/shrk/releases/latest/download/shrk-windows-x86_64.zip">shrk-windows-x86_64.zip</a> (x86_64). Want to read the script first? <a href="install.ps1">install.ps1</a></p>
-              </div>
-
-              <div class="tabpanel" role="tabpanel" id="panel-pipx" aria-labelledby="tab-pipx" tabindex="0" hidden>
-                <p>On macOS, or anywhere with Python&nbsp;3.10+ and <a href="https://pipx.pypa.io/">pipx</a>:</p>
-                <div class="cmd">
-                  <span class="cmd-prompt" aria-hidden="true">$</span>
-                  <code id="cmd-pipx">pipx install git+https://github.com/w7llywonka/shrk</code>
-                  <button class="copy-btn" type="button" data-copy-target="cmd-pipx">Copy</button>
-                </div>
-                <p class="alt">This also works on Linux and Windows if you&rsquo;d rather manage it with pipx.</p>
-              </div>
-            </div>
-          </li>
-
-          <li class="step">
-            <h3><span class="step-n" aria-hidden="true">2</span> Add the engines you want</h3>
-            <p>Only for the subscriptions you use. Skip this step entirely if you&rsquo;re on API keys or local models.</p>
-            <div class="engines">
-              <div class="engine">
-                <h4>Claude Code <span class="for">for Claude Pro / Max</span></h4>
-                <div class="engine-cmds">
-                <div>
-                <p class="engine-os">Linux / macOS</p>
-                <div class="cmd small">
-                  <span class="cmd-prompt" aria-hidden="true">$</span>
-                  <code id="eng-claude-sh">curl -fsSL https://claude.ai/install.sh | bash</code>
-                  <button class="copy-btn" type="button" data-copy-target="eng-claude-sh">Copy</button>
-                </div>
-                </div>
-                <div>
-                <p class="engine-os">Windows (PowerShell)</p>
-                <div class="cmd small">
-                  <span class="cmd-prompt" aria-hidden="true">PS&gt;</span>
-                  <code id="eng-claude-ps">irm https://claude.ai/install.ps1 | iex</code>
-                  <button class="copy-btn" type="button" data-copy-target="eng-claude-ps">Copy</button>
-                </div>
-                </div>
-                </div>
-              </div>
-              <div class="engine">
-                <h4>Codex CLI <span class="for">for ChatGPT Plus / Pro</span></h4>
-                <p class="engine-os">Needs Node.js 20+</p>
-                <div class="cmd small">
-                  <span class="cmd-prompt" aria-hidden="true">$</span>
-                  <code id="eng-codex">npm install -g @openai/codex</code>
-                  <button class="copy-btn" type="button" data-copy-target="eng-codex">Copy</button>
-                </div>
-              </div>
-              <div class="engine">
-                <h4>Gemini CLI <span class="for">for a Google account</span></h4>
-                <p class="engine-os">Needs Node.js 20+</p>
-                <div class="cmd small">
-                  <span class="cmd-prompt" aria-hidden="true">$</span>
-                  <code id="eng-gemini">npm install -g @google/gemini-cli</code>
-                  <button class="copy-btn" type="button" data-copy-target="eng-gemini">Copy</button>
-                </div>
-              </div>
-            </div>
-          </li>
-
-          <li class="step">
-            <h3><span class="step-n" aria-hidden="true">3</span> Run it and sign in</h3>
-            <p>Start <code>shrk</code>, then sign in from inside the app. Each command hands off to the official CLI&rsquo;s own login.</p>
-            <div class="cmd term-block">
-              <code id="cmd-login">/login claude
-/login chatgpt
-/login gemini</code>
-              <button class="copy-btn" type="button" data-copy-target="cmd-login">Copy</button>
-            </div>
-            <p class="alt">You can also start in a folder with a model: <code>shrk ~/project -m chatgpt:default</code>. Check everything with <code>shrk --doctor</code>.</p>
-          </li>
-        </ol>
-      </div>
-    </section>
-
-    <!-- ============================== COMMANDS -->
-    <section class="section commands" id="commands" aria-labelledby="commands-title">
-      <div class="wrap">
-        <p class="kicker">&gt; cheat sheet</p>
-        <h2 id="commands-title">Commands</h2>
-        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="commands-title">
-          <table class="cmd-table stack">
-            <thead><tr><th scope="col">Command</th><th scope="col">What it does</th></tr></thead>
-            <tbody>
-              <tr><td><code>/model [provider:model]</code></td><td>Switch model across every provider (<kbd>ctrl</kbd>+<kbd>k</kbd>)</td></tr>
-              <tr><td><code>/settings [tab]</code></td><td>Edit everything (<kbd>ctrl</kbd>+<kbd>s</kbd>)</td></tr>
-              <tr><td><code>/login</code>, <code>/logout</code></td><td>Sign a subscription in or out</td></tr>
-              <tr><td><code>/key &lt;provider&gt;</code></td><td>Add an API key: anthropic, openai, gemini, openrouter</td></tr>
-              <tr><td><code>/import &lt;file.gguf | url&gt;</code></td><td>Add a local model or endpoint</td></tr>
-              <tr><td><code>/new</code>, <code>/history</code></td><td>New chat (<kbd>ctrl</kbd>+<kbd>n</kbd>), resume a saved one (<kbd>ctrl</kbd>+<kbd>r</kbd>)</td></tr>
-              <tr><td><code>/theme [name]</code></td><td>Switch theme</td></tr>
-              <tr><td><code>/cd &lt;dir&gt;</code></td><td>Change working directory</td></tr>
-              <tr><td><code>/clear</code></td><td>Clear the screen (keeps context)</td></tr>
-              <tr><td><code>/doctor</code>, <code>/help</code>, <code>/exit</code></td><td>Check providers, show help, quit (<kbd>ctrl</kbd>+<kbd>q</kbd>)</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <p class="alt"><kbd>esc</kbd> stops a reply, <kbd>ctrl</kbd>+<kbd>p</kbd> opens the command palette. Model refs look like <code>claude:opus</code>, <code>chatgpt:default</code>, <code>gemini:gemini-2.5-pro</code>, <code>openrouter:deepseek/deepseek-chat</code> or <code>local-ollama:llama3.2:latest</code>.</p>
-      </div>
-    </section>
-
-    <!-- ============================== FAQ -->
-    <section class="section faq" id="faq" aria-labelledby="faq-title">
       <div class="wrap narrow">
-        <p class="kicker">&gt; faq</p>
-        <h2 id="faq-title">Questions</h2>
+        <h2 id="install-title"><span class="prompt" aria-hidden="true">&gt;</span> Install</h2>
 
+        <div data-tabs>
+          <div class="tablist" role="tablist" aria-label="Install method">
+            <button role="tab" type="button" id="tab-linux" aria-controls="panel-linux" aria-selected="true">Linux</button>
+            <button role="tab" type="button" id="tab-windows" aria-controls="panel-windows" aria-selected="false" tabindex="-1">Windows</button>
+            <button role="tab" type="button" id="tab-pipx" aria-controls="panel-pipx" aria-selected="false" tabindex="-1">macOS / pipx</button>
+          </div>
+
+          <div class="tabpanel" role="tabpanel" id="panel-linux" aria-labelledby="tab-linux" tabindex="0">
+            <div class="cmd">
+              <span class="cmd-prompt" aria-hidden="true">$</span>
+              <code id="cmd-linux">curl -fsSL https://shrk.online/install.sh | bash</code>
+              <button class="copy-btn" type="button" data-copy-target="cmd-linux">Copy</button>
+            </div>
+            <p class="alt">Or the binary: <a href="https://github.com/w7llywonka/shrk/releases/latest/download/shrk-linux-x86_64.tar.gz">shrk-linux-x86_64.tar.gz</a> &middot; <a href="install.sh">read the script</a></p>
+          </div>
+
+          <div class="tabpanel" role="tabpanel" id="panel-windows" aria-labelledby="tab-windows" tabindex="0" hidden>
+            <div class="cmd">
+              <span class="cmd-prompt" aria-hidden="true">PS&gt;</span>
+              <code id="cmd-windows">irm https://shrk.online/install.ps1 | iex</code>
+              <button class="copy-btn" type="button" data-copy-target="cmd-windows">Copy</button>
+            </div>
+            <p class="alt">Or the binary: <a href="https://github.com/w7llywonka/shrk/releases/latest/download/shrk-windows-x86_64.zip">shrk-windows-x86_64.zip</a> &middot; <a href="install.ps1">read the script</a></p>
+          </div>
+
+          <div class="tabpanel" role="tabpanel" id="panel-pipx" aria-labelledby="tab-pipx" tabindex="0" hidden>
+            <div class="cmd">
+              <span class="cmd-prompt" aria-hidden="true">$</span>
+              <code id="cmd-pipx">pipx install git+https://github.com/w7llywonka/shrk</code>
+              <button class="copy-btn" type="button" data-copy-target="cmd-pipx">Copy</button>
+            </div>
+            <p class="alt">Any OS with Python&nbsp;3.10+.</p>
+          </div>
+        </div>
+
+        <p class="signin">Then run <code>shrk</code> and sign in with <code>/login claude</code>, <code>/login chatgpt</code> or <code>/login gemini</code>.</p>
+
+        <details class="engines">
+          <summary>Need the engines?</summary>
+          <div class="engines-body">
+            <p class="alt">Only for the plans you use.</p>
+            <p class="eng">Claude</p>
+            <div class="cmd small">
+              <span class="cmd-prompt" aria-hidden="true">$</span>
+              <code id="eng-claude-sh">curl -fsSL https://claude.ai/install.sh | bash</code>
+              <button class="copy-btn" type="button" data-copy-target="eng-claude-sh">Copy</button>
+            </div>
+            <div class="cmd small">
+              <span class="cmd-prompt" aria-hidden="true">PS&gt;</span>
+              <code id="eng-claude-ps">irm https://claude.ai/install.ps1 | iex</code>
+              <button class="copy-btn" type="button" data-copy-target="eng-claude-ps">Copy</button>
+            </div>
+            <p class="eng">ChatGPT <span>(Node 20+)</span></p>
+            <div class="cmd small">
+              <span class="cmd-prompt" aria-hidden="true">$</span>
+              <code id="eng-codex">npm install -g @openai/codex</code>
+              <button class="copy-btn" type="button" data-copy-target="eng-codex">Copy</button>
+            </div>
+            <p class="eng">Gemini <span>(Node 20+)</span></p>
+            <div class="cmd small">
+              <span class="cmd-prompt" aria-hidden="true">$</span>
+              <code id="eng-gemini">npm install -g @google/gemini-cli</code>
+              <button class="copy-btn" type="button" data-copy-target="eng-gemini">Copy</button>
+            </div>
+          </div>
+        </details>
+
+        <h3 class="keys-title">Key commands</h3>
+        <dl class="keys">
+          <div><dt><code>/model</code></dt><dd>switch model</dd></div>
+          <div><dt><code>/settings</code></dt><dd>change anything</dd></div>
+          <div><dt><code>/login</code></dt><dd>sign in a plan</dd></div>
+          <div><dt><code>/repo</code></dt><dd>connect a GitHub repo to the chat</dd></div>
+          <div><dt><code>/help</code></dt><dd>everything else</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="section" id="faq" aria-labelledby="faq-title">
+      <div class="wrap narrow">
+        <h2 id="faq-title"><span class="prompt" aria-hidden="true">&gt;</span> FAQ</h2>
         <details>
-          <summary>Is shrk free?</summary>
-          <p>Yes. shrk is open source under the MIT license. You pay the providers exactly as you do today: your subscription, your API usage, or nothing at all for local models.</p>
+          <summary>Is it free?</summary>
+          <p>Yes, open source under MIT.</p>
         </details>
         <details>
-          <summary>Is using my subscription through shrk allowed?</summary>
-          <p>shrk uses each plan through the provider&rsquo;s own official CLI (Claude Code, Codex CLI, Gemini CLI), which is the supported way to use these plans outside their apps. It never copies or reuses login tokens. You still need to follow each provider&rsquo;s terms.</p>
+          <summary>Is using my subscription allowed?</summary>
+          <p>shrk runs each provider&rsquo;s official CLI and never copies login tokens.</p>
         </details>
         <details>
-          <summary>Do I need all three CLIs?</summary>
-          <p>No. Install only the engines for the subscriptions you have. API keys and local models don&rsquo;t need any of them. <code>/doctor</code> (or <code>shrk --doctor</code>) tells you what&rsquo;s ready and what&rsquo;s missing.</p>
-        </details>
-        <details>
-          <summary>What happens to the conversation when I switch models?</summary>
-          <p>It carries over. Pick another model with <code>/model</code> and keep going in the same chat.</p>
-        </details>
-        <details>
-          <summary>Can models change files on my machine?</summary>
-          <p>Every model can work on files in the current directory, with permissions set per type. Subscription engines use their own tools and settings (Claude&rsquo;s permission mode, Codex&rsquo;s sandbox, Gemini&rsquo;s approval mode). API and local models use shrk&rsquo;s tools, and shrk asks before each tool call: allow, always or deny. You can change both in <code>/settings</code>.</p>
-        </details>
-        <details>
-          <summary>Where are my keys and chats stored?</summary>
-          <p>Settings live in <code>~/.config/shrk/config.toml</code>. API keys go to the system keyring if the <code>keyring</code> package is installed, otherwise to <code>~/.config/shrk/secrets.toml</code> with mode 600. Conversations are saved in <code>~/.local/share/shrk/sessions/</code>.</p>
-        </details>
-        <details>
-          <summary>Does it work offline?</summary>
-          <p>With a local model, yes. Point shrk at Ollama, LM Studio, llama.cpp, vLLM or any other OpenAI-compatible server and nothing leaves your machine.</p>
-        </details>
-        <details>
-          <summary>Which platforms are supported?</summary>
-          <p>There are one-line installers and standalone x86_64 builds for Linux and Windows. On macOS and anywhere else with Python&nbsp;3.10+, install with pipx.</p>
-        </details>
-        <details>
-          <summary>Can I turn the waves off?</summary>
-          <p>Yes: <code>/settings</code> &rarr; Appearance &rarr; Animations turns off the waves, the bobbing shark and the bubbles. This website also stops animating if your system asks for reduced motion.</p>
+          <summary>Where do my keys and chats go?</summary>
+          <p>They stay on your machine. Keys use the system keyring when there is one.</p>
         </details>
       </div>
     </section>
   </main>
 
   <footer class="site-footer">
-    <canvas class="waves waves-footer" data-waves aria-hidden="true"></canvas>
+    <canvas class="waves" data-waves aria-hidden="true"></canvas>
     <div class="footer-body">
-      <div class="wrap footer-inner">
-        <div class="footer-brand">
-          <img src="assets/img/shark.svg" alt="" width="56" height="40">
-          <p><strong>shrk</strong> &middot; one little terminal for every model you pay for.</p>
-        </div>
-        <ul class="footer-links">
-          <li><a href="https://github.com/w7llywonka/shrk">GitHub</a></li>
-          <li><a href="https://github.com/w7llywonka/shrk/releases/latest">Releases</a></li>
-          <li><a href="https://github.com/w7llywonka/shrk/issues">Issues</a></li>
-          <li><a href="https://github.com/w7llywonka/shrk/blob/main/LICENSE">MIT License</a></li>
-        </ul>
-        <p class="disclaimer">
-          shrk is an independent open-source project. It is not affiliated with, endorsed by or sponsored by Anthropic, OpenAI or Google.
-          Claude and Claude Code are trademarks of Anthropic; ChatGPT, Codex and OpenAI are trademarks of OpenAI; Gemini and Google are trademarks of Google LLC.
-          Other names are trademarks of their respective owners.
-        </p>
-      </div>
+      <p class="wrap footer-line">
+        <img src="assets/img/shark.svg" alt="" width="34" height="24">
+        <span><strong>shrk</strong> &middot; MIT &middot; <a href="https://github.com/w7llywonka/shrk">GitHub</a> &middot; Not affiliated with Anthropic, OpenAI or Google; their names are their trademarks.</span>
+      </p>
     </div>
   </footer>
 

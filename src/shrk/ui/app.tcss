@@ -213,8 +213,16 @@ Banner > Static {
     margin: 1 0 0 0;
 }
 
-#picker {
+#picker,
+#repo-picker {
     height: 85%;
+}
+
+#repo-list {
+    height: 1fr;
+    margin: 1 0 0 0;
+    border: none;
+    background: $surface;
 }
 
 #picker-list {

@@ -3,16 +3,19 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import re
 import time
 
-from ..config import Config
+from ..config import DATA_DIR, Config
 from ..keystore import SecretStore
 from .api import AnthropicAPI, OpenAICompat
 from .base import KIND_LOCAL, ModelInfo, Provider, Status
 from .claude_sub import ClaudeSubscription
 from .codex_sub import ChatGPTSubscription
 from .gemini_sub import GeminiSubscription
+
+RESOLVED_FILE = DATA_DIR / "resolved_models.json"
 
 KIND_ORDER = {"subscription": 0, "api": 1, "local": 2}
 
@@ -28,6 +31,7 @@ class Registry:
         self.providers: dict[str, Provider] = {}
         self._status: dict[str, Status] = {}
         self._models: dict[str, tuple[float, list[ModelInfo]]] = {}
+        self._resolved: dict[str, str] = self._load_resolved()
         self.rebuild()
 
     def rebuild(self) -> None:
@@ -79,6 +83,12 @@ class Registry:
                 for name in self._static_models(p):
                     if name == ref:
                         return p, ref
+            # short aliases and well-known id prefixes
+            prefixes = {"claude": ("fable", "opus", "sonnet", "haiku", "claude-"), "chatgpt": ("gpt-", "codex-")}
+            for key, starts in prefixes.items():
+                p = self.providers.get(key)
+                if p is not None and p.enabled and (ref in starts or ref.startswith(tuple(x for x in starts if x.endswith("-")))):
+                    return p, ref
             return None
         key, model = ref.split(":", 1)
         p = self.providers.get(key)
@@ -124,6 +134,37 @@ class Registry:
             models = cached[1] if cached else []
         self._models[key] = (time.monotonic(), models)
         return models
+
+    # -- exact model names ------------------------------------------------
+    def _load_resolved(self) -> dict[str, str]:
+        try:
+            data = json.loads(RESOLVED_FILE.read_text(encoding="utf-8"))
+            return {str(k): str(v) for k, v in data.items()} if isinstance(data, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    def remember_resolved(self, provider: str, model: str, exact: str) -> None:
+        """Record what a short name like 'opus' actually ran as."""
+        if not exact or exact == model:
+            return
+        key = f"{provider}:{model}"
+        if self._resolved.get(key) == exact:
+            return
+        self._resolved[key] = exact
+        try:
+            RESOLVED_FILE.parent.mkdir(parents=True, exist_ok=True)
+            RESOLVED_FILE.write_text(json.dumps(self._resolved, indent=1), encoding="utf-8")
+        except OSError:
+            pass
+
+    def exact_model(self, provider: str, model: str) -> str:
+        """Best-known exact id for a model ref (falls back to the ref itself)."""
+        if f"{provider}:{model}" in self._resolved:
+            return self._resolved[f"{provider}:{model}"]
+        if provider == "chatgpt" and model == "default":
+            p = self.providers.get("chatgpt")
+            return getattr(p, "_default_model", "") or model
+        return model
 
     def cached_models(self, key: str) -> list[ModelInfo]:
         cached = self._models.get(key)

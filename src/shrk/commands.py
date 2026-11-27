@@ -15,8 +15,9 @@ class Command:
 COMMANDS: list[Command] = [
     Command("/model", "switch model (any provider)", "/model [provider:model]"),
     Command("/settings", "edit everything", "/settings [tab]"),
-    Command("/login", "sign in to a subscription", "/login claude|chatgpt|gemini"),
+    Command("/login", "sign in to a subscription or GitHub", "/login claude|chatgpt|gemini|github"),
     Command("/logout", "sign out of a subscription", "/logout claude|chatgpt"),
+    Command("/repo", "connect a GitHub repo to this chat", "/repo [owner/name | url | off]"),
     Command("/key", "add an API key", "/key anthropic|openai|gemini|openrouter"),
     Command("/import", "import a local model (.gguf or endpoint URL)", "/import <path.gguf|http://…/v1> [name]"),
     Command("/new", "start a new conversation"),
@@ -30,7 +31,7 @@ COMMANDS: list[Command] = [
 ]
 
 BY_NAME = {c.name: c for c in COMMANDS}
-ALIASES = {"/models": "/model", "/quit": "/exit", "/q": "/exit", "/config": "/settings", "/resume": "/history", "/keys": "/key"}
+ALIASES = {"/repos": "/repo", "/github": "/repo", "/models": "/model", "/quit": "/exit", "/q": "/exit", "/config": "/settings", "/resume": "/history", "/keys": "/key"}
 
 
 def parse(line: str) -> tuple[str, str] | None:

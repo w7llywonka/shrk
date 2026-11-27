@@ -242,15 +242,26 @@ class AssistantMessage(Vertical):
         self._tools: dict[str, ToolRow] = {}
         self._spinner: Static | None = None
 
-    def compose(self) -> ComposeResult:
+    def _head(self) -> Text:
         head = Text()
         head.append(f"{self.icon} ", style=f"bold {self.color}")
         head.append(self.provider_name, style=f"bold {self.color}")
         if self.model:
-            head.append(f" · {self.model}", style="dim")
-        yield Static(head, classes="msg-head")
+            head.append(f" · {self.model}", style="")
+        return head
+
+    def compose(self) -> ComposeResult:
+        self._head_widget = Static(self._head(), classes="msg-head")
+        yield self._head_widget
         self._spinner = Static(Text("  ≋ thinking…", style="dim italic"), classes="spinner")
         yield self._spinner
+
+    def set_model(self, exact: str) -> None:
+        """Show the exact model once the provider reports it."""
+        if exact and exact != self.model:
+            self.model = exact
+            if getattr(self, "_head_widget", None) is not None:
+                self._head_widget.update(self._head())
 
     def styles_border(self) -> None:
         self.styles.border_left = ("outer", self.color)
@@ -335,7 +346,7 @@ class StatusBar(Static):
     """One-line bar: active model, cwd, tokens, hints."""
 
     def update_status(self, *, icon: str, color: str, provider: str, model: str, kind: str, cwd: str,
-                      usage: str = "", busy: bool = False, mode: str = "") -> None:
+                      usage: str = "", busy: bool = False, mode: str = "", repo: str = "") -> None:
         t = Text()
         t.append(" ≋ shrk ", style=f"bold {BODY}")
         t.append("│", style="dim")
@@ -345,7 +356,10 @@ class StatusBar(Static):
         t.append(f"  [{kind}]", style="dim")
         if mode:
             t.append(f"  ⛨ {mode}", style="dim")
-        t.append(f"   {cwd}", style="dim")
+        if repo:
+            t.append(f"   ⎇ {repo}", style=f"bold {CHEEK}")
+        else:
+            t.append(f"   {cwd}", style="dim")
         if usage:
             t.append(f"   {usage}", style="dim")
         if busy:

@@ -55,6 +55,10 @@ DEFAULTS: dict[str, Any] = {
         "banner": True,
         "animations": True,
     },
+    "github": {
+        # where /repo clones repos that aren't already checked out
+        "repos_dir": "~/shrk-repos",
+    },
     "agent": {
         # ask | auto-edit | full-auto | read-only
         "permission_mode": "ask",
@@ -65,7 +69,8 @@ DEFAULTS: dict[str, Any] = {
             "binary": "claude",
             # acceptEdits | auto | manual | dontAsk | plan | bypassPermissions
             "permission_mode": "acceptEdits",
-            "models": ["fable", "opus", "sonnet", "haiku"],
+            # exact ids; short aliases (opus, sonnet…) also work and are resolved on use
+            "models": ["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
             "extra_args": "",
         },
         "chatgpt": {

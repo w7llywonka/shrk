@@ -57,6 +57,13 @@ class NativeSession:
 
 
 @dataclass
+class ModelResolved:
+    """The exact model the provider actually used (e.g. opus -> claude-opus-5-5)."""
+
+    model: str
+
+
+@dataclass
 class Done:
     pass
 
@@ -66,7 +73,7 @@ class Error:
     message: str
 
 
-Event = TextDelta | Thinking | ToolCall | ToolResult | Notice | Usage | NativeSession | Done | Error
+Event = TextDelta | Thinking | ToolCall | ToolResult | Notice | Usage | NativeSession | ModelResolved | Done | Error
 
 AskPermission = Callable[[str, str, dict[str, Any]], Awaitable[bool]]
 
