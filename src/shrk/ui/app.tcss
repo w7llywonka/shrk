@@ -1,0 +1,364 @@
+/* shrk styles — colours come from the active theme's variables. */
+
+Screen {
+    background: $background;
+    layout: vertical;
+    align-horizontal: center;
+}
+
+#topbar {
+    height: 1;
+    background: $panel;
+    color: $foreground;
+    padding: 0 1;
+}
+
+#chat {
+    height: 1fr;
+    align-horizontal: center;
+    padding: 1 2 0 2;
+    scrollbar-size-vertical: 1;
+    scrollbar-color: $panel-lighten-2;
+    scrollbar-background: $background;
+}
+
+Banner {
+    width: auto;
+    height: auto;
+    margin: 1 0 1 0;
+}
+
+Banner > Static {
+    width: auto;
+    height: auto;
+}
+
+.provider-summary {
+    width: auto;
+    height: auto;
+    margin: 0 0 1 0;
+}
+
+/* readable centred column on wide / fullscreen terminals */
+#chat > .user-msg,
+#chat > .assistant-msg,
+#chat > .notice {
+    max-width: 120;
+}
+
+#waves {
+    height: 1;
+    width: 100%;
+    margin: 0;
+}
+
+.tall #waves {
+    height: 2;
+}
+
+.user-msg {
+    height: auto;
+    margin: 1 0 0 0;
+    padding: 0 1;
+    background: $surface;
+    border-left: tall $primary;
+}
+
+.assistant-msg {
+    height: auto;
+    margin: 1 0 0 0;
+    padding: 0 1 0 1;
+}
+
+.msg-head {
+    height: 1;
+}
+
+.msg-body {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+}
+
+.msg-body MarkdownFence {
+    margin: 1 0;
+}
+
+.msg-foot {
+    height: 1;
+    color: $text-muted;
+}
+
+.spinner {
+    height: 1;
+}
+
+.thinking {
+    height: auto;
+    color: $text-muted;
+    margin: 0 0 1 1;
+    padding: 0 1;
+    border-left: vkey $panel-lighten-2;
+}
+
+.tool-row {
+    height: auto;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
+}
+
+.tool-row CollapsibleTitle {
+    padding: 0 1;
+    color: $secondary;
+}
+
+.tool-row.failed CollapsibleTitle {
+    color: $error;
+}
+
+.tool-row Contents {
+    padding: 0 0 0 3;
+}
+
+.tool-output {
+    height: auto;
+    max-height: 20;
+    color: $text-muted;
+    background: $surface;
+    padding: 0 1;
+    overflow-y: auto;
+}
+
+.hide-tools .tool-row {
+    display: none;
+}
+
+.notice {
+    height: auto;
+    margin: 0 0 0 1;
+    color: $text-muted;
+}
+
+.notice-warning {
+    color: $warning;
+}
+
+.notice-error {
+    color: $error;
+}
+
+#popup {
+    max-width: 124;
+    height: auto;
+    max-height: 12;
+    margin: 0 2;
+    border: round $primary 60%;
+    background: $surface;
+}
+
+#prompt {
+    max-width: 124;
+    margin: 0 1 0 1;
+    border: round $primary 50%;
+    background: $surface;
+}
+
+#prompt:focus {
+    border: round $primary;
+}
+
+/* ------------------------------------------------------------- compact */
+
+.compact .user-msg,
+.compact .assistant-msg {
+    margin: 0;
+}
+
+.compact #chat {
+    padding: 0 1;
+}
+
+/* ------------------------------------------------------------- dialogs */
+
+.modal {
+    align: center middle;
+    background: $background 60%;
+}
+
+.dialog {
+    width: 90%;
+    max-width: 110;
+    height: auto;
+    max-height: 90%;
+    background: $surface;
+    border: round $primary;
+    padding: 1 2;
+}
+
+.dialog.small {
+    max-width: 70;
+}
+
+.dialog-title {
+    height: 1;
+    margin: 0 0 1 0;
+    color: $primary;
+}
+
+.dialog-help,
+.dialog-hint {
+    height: auto;
+    margin: 1 0 0 0;
+}
+
+#picker {
+    height: 85%;
+}
+
+#picker-list {
+    height: 1fr;
+    margin: 1 0 0 0;
+    border: none;
+    background: $surface;
+}
+
+#history,
+#info {
+    height: auto;
+    max-height: 85%;
+}
+
+#history-list {
+    height: auto;
+    max-height: 30;
+    border: none;
+}
+
+#info VerticalScroll {
+    height: auto;
+    max-height: 40;
+}
+
+#permission {
+    max-width: 100;
+    border: round $warning;
+}
+
+.permission-body {
+    height: auto;
+    max-height: 20;
+    background: $background;
+    padding: 0 1;
+}
+
+.dialog-buttons {
+    height: auto;
+    margin: 1 0 0 0;
+    align: right middle;
+}
+
+.dialog-buttons Button {
+    margin: 0 0 0 1;
+}
+
+/* ------------------------------------------------------------- settings */
+
+#settings {
+    height: 90%;
+    max-width: 120;
+}
+
+#settings TabbedContent {
+    height: 1fr;
+}
+
+#settings TabPane {
+    padding: 1 0 0 0;
+}
+
+.settings-section {
+    margin: 1 0 0 0;
+    padding: 0 0 0 1;
+    border-bottom: solid $panel-lighten-1;
+    color: $primary;
+    height: auto;
+}
+
+.settings-note {
+    height: auto;
+    margin: 0 0 1 0;
+}
+
+.setting-row {
+    height: auto;
+    margin: 1 0 0 0;
+}
+
+.setting-left {
+    width: 1fr;
+    height: auto;
+    padding: 0 2 0 1;
+}
+
+.setting-label {
+    text-style: bold;
+}
+
+.setting-help {
+    height: auto;
+}
+
+.setting-row Input,
+.setting-row Select {
+    width: 1fr;
+}
+
+.setting-row Switch {
+    width: auto;
+}
+
+.setting-text {
+    width: 1fr;
+    height: 6;
+}
+
+.sub-status {
+    height: auto;
+    margin: 0 0 0 1;
+}
+
+.button-row,
+.key-row,
+.ep-row {
+    height: auto;
+    margin: 1 0 0 1;
+}
+
+.button-row Button,
+.key-row Button,
+.ep-row Button {
+    margin: 0 1 0 0;
+    min-width: 10;
+}
+
+.key-row Input {
+    width: 1fr;
+    margin: 0 1 0 0;
+}
+
+.ep-label {
+    width: 1fr;
+    height: 3;
+    content-align: left middle;
+}
+
+#endpoint-list {
+    height: auto;
+}
+
+.raw-toml {
+    height: 1fr;
+    min-height: 15;
+}

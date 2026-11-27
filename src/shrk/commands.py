@@ -1,0 +1,47 @@
+"""Slash commands."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Command:
+    name: str
+    help: str
+    usage: str = ""
+
+
+COMMANDS: list[Command] = [
+    Command("/model", "switch model (any provider)", "/model [provider:model]"),
+    Command("/settings", "edit everything", "/settings [tab]"),
+    Command("/login", "sign in to a subscription", "/login claude|chatgpt|gemini"),
+    Command("/logout", "sign out of a subscription", "/logout claude|chatgpt"),
+    Command("/key", "add an API key", "/key anthropic|openai|gemini|openrouter"),
+    Command("/import", "import a local model (.gguf or endpoint URL)", "/import <path.gguf|http://…/v1> [name]"),
+    Command("/new", "start a new conversation"),
+    Command("/history", "resume a saved conversation"),
+    Command("/clear", "clear the screen (keeps context)"),
+    Command("/theme", "switch theme", "/theme [name]"),
+    Command("/cd", "change working directory", "/cd <path>"),
+    Command("/doctor", "check every provider"),
+    Command("/help", "show help"),
+    Command("/exit", "quit"),
+]
+
+BY_NAME = {c.name: c for c in COMMANDS}
+ALIASES = {"/models": "/model", "/quit": "/exit", "/q": "/exit", "/config": "/settings", "/resume": "/history", "/keys": "/key"}
+
+
+def parse(line: str) -> tuple[str, str] | None:
+    """'/model claude:opus' -> ('/model', 'claude:opus'); None for plain text."""
+    line = line.strip()
+    if not line.startswith("/") or line.startswith("//"):
+        return None
+    name, _, arg = line.partition(" ")
+    name = ALIASES.get(name.lower(), name.lower())
+    return name, arg.strip()
+
+
+def popup_entries() -> list[tuple[str, str]]:
+    return [(c.name, c.help) for c in COMMANDS]

@@ -1,0 +1,133 @@
+name: Release
+
+# Push a tag like v0.1.0 to build the standalone binaries, wheel and sdist and
+# attach them to a GitHub Release. The website links to
+#   https://github.com/w7llywonka/shrk/releases/latest/download/<asset>
+# so the asset names below must not change.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch: # manual run: builds everything, publishes nothing
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    # oldest supported runner -> the binary works on glibc 2.35+ (Ubuntu 22.04, Mint 21, Debian 12)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Check tag matches the package version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          v=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          pv=$(python -c "import re; print(re.search(r'__version__ = \"(.+?)\"', open('src/shrk/__init__.py').read()).group(1))")
+          tag="${GITHUB_REF_NAME#v}"
+          if [ "$tag" != "$v" ] || [ "$tag" != "$pv" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match pyproject ($v) / __version__ ($pv)"
+            exit 1
+          fi
+
+      - name: Test
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+          python -m pytest -q
+
+      - name: Build binary, wheel and sdist
+        run: PYTHON=python packaging/build.sh
+
+      - name: Smoke test the tarball
+        run: |
+          mkdir -p /tmp/smoke && tar -C /tmp/smoke -xzf dist/shrk-linux-x86_64.tar.gz
+          /tmp/smoke/shrk-linux-x86_64/shrk --version
+          /tmp/smoke/shrk-linux-x86_64/shrk --doctor
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-linux
+          path: |
+            dist/shrk-linux-x86_64.tar.gz
+            dist/shrk-linux-x86_64.tar.gz.sha256
+            dist/*.whl
+            dist/shrk_cli-*.tar.gz
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          architecture: x64
+
+      - name: Test
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+          python -m pytest -q
+
+      - name: Build shrk.exe
+        run: ./packaging/build.ps1 -Python python
+
+      - name: Smoke test the zip
+        run: |
+          Expand-Archive dist/shrk-windows-x86_64.zip -DestinationPath $env:RUNNER_TEMP/smoke
+          & "$env:RUNNER_TEMP/smoke/shrk.exe" --version
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          & "$env:RUNNER_TEMP/smoke/shrk.exe" --doctor
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-windows
+          path: |
+            dist/shrk-windows-x86_64.zip
+            dist/shrk-windows-x86_64.zip.sha256
+          if-no-files-found: error
+
+  publish:
+    needs: [linux, windows]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        run: |
+          cd dist
+          sha256sum shrk-linux-x86_64.tar.gz shrk-windows-x86_64.zip *.whl shrk_cli-*.tar.gz > SHA256SUMS
+          cat SHA256SUMS
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: shrk ${{ github.ref_name }}
+          generate_release_notes: true
+          # v1.2.0-rc1 -> prerelease, so releases/latest keeps pointing at a stable build
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          fail_on_unmatched_files: true
+          files: |
+            dist/shrk-linux-x86_64.tar.gz
+            dist/shrk-linux-x86_64.tar.gz.sha256
+            dist/shrk-windows-x86_64.zip
+            dist/shrk-windows-x86_64.zip.sha256
+            dist/*.whl
+            dist/shrk_cli-*.tar.gz
+            dist/SHA256SUMS
