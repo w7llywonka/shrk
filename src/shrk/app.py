@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -21,7 +22,7 @@ from textual.binding import Binding
 from textual.containers import VerticalScroll
 from textual.widgets import Footer, Input, OptionList, Static
 
-from . import __version__, github, oscompat
+from . import __version__, github, oscompat, updater
 from .commands import BY_NAME, COMMANDS, parse, popup_entries
 from .config import Config
 from .keystore import KEY_NAMES, SecretStore
@@ -42,7 +43,7 @@ from .providers.base import (
 from .providers.cli_engine import find_binary, run_capture
 from .providers.registry import Registry, slug
 from .session import Message, Session
-from .ui.dialogs import HistoryPicker, InfoDialog, PermissionDialog, RepoPicker, TextPrompt
+from .ui.dialogs import ConfirmDialog, HistoryPicker, InfoDialog, PermissionDialog, RepoPicker, TextPrompt
 from .ui.model_picker import ModelPicker
 from .ui.settings import SettingsScreen
 from .ui.theme import BUILTIN_PREFERRED, CUSTOM_THEMES, OLD_THEME_NAMES
@@ -131,12 +132,14 @@ class ShrkApp(App):
         yield PromptInput(placeholder="Message…   / for commands · ctrl+k model · ctrl+s settings", id="prompt")
         yield Footer()
 
-    def on_mount(self) -> None:
+    async def on_mount(self) -> None:
         self.query_one("#popup").display = False
         self.apply_config(rebuild=False)
-        self.new_chat()
+        await self.new_chat()
         self.query_one("#prompt").focus()
         self.check_providers()
+        if self.config.get("general.check_updates", True):
+            self.check_for_update()
 
     # ------------------------------------------------------------ config
     def apply_config(self, rebuild: bool = False) -> None:
@@ -214,13 +217,13 @@ class ShrkApp(App):
         self.chat.mount(NoticeLine(text, level))
         self.chat.scroll_end(animate=False)
 
-    def new_chat(self) -> None:
+    async def new_chat(self) -> None:
         if getattr(self, "session", None) is not None and self.session.repo:
             self.cwd = self.launch_cwd  # a repo belongs to the chat it was connected in
         self.session = Session(cwd=self.cwd)
         self.always_allowed.clear()
         self.turn_usage = ""
-        self.chat.remove_children()
+        await self.chat.remove_children()  # must finish before re-mounting #banner / #provider-summary
         if self.config.get("appearance.banner", True):
             self.chat.mount(Banner(f"v{__version__} · Claude · ChatGPT · Gemini · OpenRouter · local", mascot=self.config.get("appearance.logo", "shark"),
                                    animate=bool(self.config.get("appearance.animations", True)), id="banner"))
@@ -327,7 +330,8 @@ class ShrkApp(App):
             self.note(f"Unknown model {self.model_ref!r}. Use /model to pick one.", "error")
             return
         provider, model = resolved
-        self.session.add(Message("user", text))
+        session = self.session  # a new chat / loaded chat mid-turn must not receive this reply
+        session.add(Message("user", text))
         await self.add_widget(UserMessage(text, show_ts=self.config.get("appearance.show_timestamps", False)))
         widget = AssistantMessage(provider.name, self.registry.exact_model(provider.key, model), provider.color, provider.icon,
                                   show_thinking=self.config.get("appearance.show_thinking", True))
@@ -395,12 +399,12 @@ class ShrkApp(App):
             if cancelled:
                 foot.append("  · stopped", style="bold yellow")
             await widget.finish(foot)
-            self.session.add(Message("assistant", widget.text, provider.key, model, tools=tools, exact_model=exact_model))
+            session.add(Message("assistant", widget.text, provider.key, model, tools=tools, exact_model=exact_model))
             if native_id:
-                self.session.mark_seen(provider.key, native_id)
+                session.mark_seen(provider.key, native_id)
             if self.config.get("general.save_history", True):
                 try:
-                    self.session.save()
+                    session.save()
                 except OSError:
                     pass
             self.turn_usage = foot.plain
@@ -431,6 +435,7 @@ class ShrkApp(App):
             "/theme": self.cmd_theme,
             "/cd": self.cmd_cd,
             "/doctor": lambda a: self.cmd_doctor(),
+            "/update": self.cmd_update,
             "/help": lambda a: self.cmd_help(),
             "/exit": lambda a: self.exit(),
         }
@@ -484,26 +489,30 @@ class ShrkApp(App):
     def action_settings(self) -> None:
         self.cmd_settings("")
 
-    def action_new_chat(self) -> None:
+    async def action_new_chat(self) -> None:
         if self.busy:
             self.workers.cancel_group(self, "turn")
-        self.new_chat()
+        await self.new_chat()
 
     def action_history(self) -> None:
         def done(path: Path | None) -> None:
             if path:
-                self.load_session(path)
+                self.run_worker(self.load_session(path), group="load-session")
 
         self.push_screen(HistoryPicker(Session.list_saved()), done)
 
-    def load_session(self, path: Path) -> None:
+    async def load_session(self, path: Path) -> None:
         try:
             session = Session.load(path)
         except Exception as exc:
             self.note(f"Couldn't open {path.name}: {exc}", "error")
             return
+        if self.busy:
+            self.workers.cancel_group(self, "turn")
         self.session = session
-        self.chat.remove_children()
+        self.always_allowed.clear()  # "always allow" was for the previous chat
+        self.turn_usage = ""
+        await self.chat.remove_children()
         self._render_session()
         if session.cwd and Path(session.cwd).is_dir():
             self.cwd = session.cwd
@@ -540,8 +549,13 @@ class ShrkApp(App):
         self.config.save()
         self.apply_config()
 
+    def _abs(self, path: str) -> Path:
+        """A user-typed path, relative to shrk's working directory (not the launch dir)."""
+        p = Path(os.path.expanduser(path.strip().strip('"')))
+        return (p if p.is_absolute() else Path(self.cwd) / p).resolve()
+
     def cmd_cd(self, arg: str) -> None:
-        path = Path(os.path.expanduser(arg or "~")).resolve()
+        path = self._abs(arg or "~")
         if not path.is_dir():
             self.note(f"Not a directory: {path}", "error")
             return
@@ -585,19 +599,21 @@ class ShrkApp(App):
         self.note(Text(f"{p.icon} {p.name}: {'●' if st.ready else '○'} {st.detail}", style="green" if st.ready else "yellow"))
         self.check_providers()
 
-    async def _run_interactive(self, name: str, cmd: list[str], intro: str) -> None:
-        """Hand the terminal to an interactive sign-in command, then come back."""
+    async def _run_interactive(self, name: str, cmd: list[str], intro: str, heading: str = "") -> int | None:
+        """Hand the terminal to an interactive command (sign-in, update), then come
+        back. Returns its exit code (None if it couldn't be run here)."""
         try:
             cmd = oscompat.resolve_command(cmd)
         except OSError as exc:
             self.note(str(exc), "error")
-            return
+            return None
+        code: int | None = None
         try:
             with self.suspend():
                 bold, plain = ("", "") if oscompat.is_windows() else ("\033[1m", "\033[0m")
-                print(f"\n{bold}── shrk · {name} sign-in ──{plain}\n{intro}\n")
+                print(f"\n{bold}── shrk · {heading or name + ' sign-in'} ──{plain}\n{intro}\n")
                 try:
-                    subprocess.run(cmd, cwd=self.cwd)
+                    code = subprocess.run(cmd, cwd=self.cwd).returncode
                 except (OSError, KeyboardInterrupt) as exc:
                     print(f"\n{exc}")
                 try:
@@ -605,20 +621,22 @@ class ShrkApp(App):
                 except (EOFError, KeyboardInterrupt):
                     pass
         except SuspendNotSupported:
-            await self._login_elsewhere(name, cmd, intro)
+            return await self._login_elsewhere(name, cmd, intro)
+        return code
 
-    async def _login_elsewhere(self, name: str, cmd: list[str], intro: str) -> None:
+    async def _login_elsewhere(self, name: str, cmd: list[str], intro: str) -> int | None:
         """Fallback when this terminal can't be handed over: on Windows run the
         sign-in in its own console window and wait; elsewhere say what to run."""
         if not oscompat.is_windows():
-            self.note(f"Run this in another terminal to sign in to {name}, then come back:\n  {' '.join(cmd)}", "warning")
-            return
-        self.note(f"{intro}\nThe sign-in opened in a new window; finish there and close it.")
+            self.note(f"Run this in another terminal, then come back:\n  {subprocess.list2cmdline(cmd)}", "warning")
+            return None
+        self.note(f"{intro}\nIt opened in a new window; finish there and close it.")
         try:
             proc = subprocess.Popen(cmd, cwd=self.cwd, creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0x10))
-            await asyncio.to_thread(proc.wait)
+            return await asyncio.to_thread(proc.wait)
         except OSError as exc:
             self.note(str(exc), "error")
+            return None
 
     # -- GitHub repos -------------------------------------------------------
     async def github_login(self) -> bool:
@@ -742,7 +760,11 @@ class ShrkApp(App):
                                     help_text=f"Stored in {self.keys.backend}"), done)
 
     async def cmd_import(self, arg: str) -> None:
-        parts = arg.split()
+        try:
+            parts = shlex.split(arg, posix=not oscompat.is_windows())
+        except ValueError:
+            parts = arg.split()
+        parts = [x.strip('"') for x in parts]
         if not parts:
             self.cmd_settings("local")
             return
@@ -762,7 +784,7 @@ class ShrkApp(App):
         self.note(msg, "info" if ok else "error")
 
     async def import_gguf(self, path: str, name: str) -> tuple[bool, str]:
-        src = Path(os.path.expanduser(path)).resolve()
+        src = self._abs(path)
         if not src.is_file():
             return False, f"File not found: {src}"
         ollama = find_binary("ollama")
@@ -779,6 +801,58 @@ class ShrkApp(App):
         for p in self.registry.providers.values():
             p._model_cache = None  # type: ignore[attr-defined]
         return True, f"Imported as ollama model “{name}”. Pick it with /model (ollama (local))."
+
+    # -- updates -----------------------------------------------------------
+    @work(group="update-check")
+    async def check_for_update(self) -> None:
+        """Quiet startup check (at most once a day)."""
+        newer = await updater.newer_version_if_due()
+        if newer:
+            t = Text("⬆ ", style="bold green")
+            t.append(f"shrk {newer} is out", style="bold")
+            t.append(f" (you have {__version__}). Type /update to install it.", style="dim")
+            self.note(t)
+
+    @work(exclusive=True, group="update")
+    async def cmd_update(self, arg: str = "") -> None:
+        self.note(Text("Checking for updates…", style="dim"))
+        try:
+            release = await updater.latest_release()
+        except Exception as exc:  # network, rate limit, no releases
+            self.note(f"Couldn't check for updates: {exc}", "warning")
+            return
+        updater.remember_check(release.version)
+        force = arg.strip().lower() in ("force", "reinstall", "--force")
+        if not updater.is_newer(release.version) and not force:
+            self.note(Text(f"● shrk {__version__} is the latest version.", style="green"))
+            return
+        plan = updater.plan_update(release)
+        body = Text()
+        if updater.is_newer(release.version):
+            body.append(f"shrk {release.version} is out", style="bold")
+            body.append(f" (you have {__version__})\n", style="dim")
+        else:
+            body.append(f"Reinstall shrk {release.version}\n", style="bold")
+        notes = updater.short_notes(release.notes)
+        if notes:
+            body.append(f"\n{notes}\n", style="")
+        body.append(f"\n{release.url}\n", style="dim")
+        body.append(f"\nInstalled as: {plan.how}\n", style="dim")
+        if plan.command is None:
+            body.append(f"\n{plan.manual}\n", style="bold")
+            self.push_screen(InfoDialog("Update available", body))
+            return
+        if not await self.push_screen_wait(ConfirmDialog("Update shrk?", body, yes="Update now")):
+            return
+        code = await self._run_interactive(
+            "shrk", plan.command,
+            f"Updating to shrk {release.version}. When it finishes, quit shrk (ctrl+q) and start it again.",
+            heading=f"update to {release.version}",
+        )
+        if code == 0:
+            self.note(Text(f"⬆ Updated to {release.version}. Restart shrk (ctrl+q, then run shrk) to use it.", style="bold green"))
+        elif code is not None:
+            self.note(f"The update didn't finish (exit code {code}). Scroll up in the terminal for the error, or run: shrk --update", "warning")
 
     # -- doctor / help ---------------------------------------------------
     @work(group="doctor")

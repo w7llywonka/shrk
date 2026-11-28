@@ -38,6 +38,7 @@ class ChatGPTSubscription(CliProvider):
     key = "chatgpt"
     name = "ChatGPT"
     section = "chatgpt"
+    default_binary = "codex"
     color = "#10A37F"
     icon = "◎"
     install_hint = "npm install -g @openai/codex   (needs Node 18+)"

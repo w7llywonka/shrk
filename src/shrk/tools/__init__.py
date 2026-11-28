@@ -72,8 +72,14 @@ async def write_file(args: dict[str, Any], cwd: str) -> str:
 
 async def edit_file(args: dict[str, Any], cwd: str) -> str:
     path = _resolve(cwd, args["path"])
-    text = path.read_text(encoding="utf-8")
+    with open(path, encoding="utf-8", newline="") as f:  # keep CRLF files CRLF
+        text = f.read()
     old, new = args["old_string"], args.get("new_string", "")
+    if "\r\n" in text and "\r" not in old:
+        # read_file showed the model \n line endings; match the file's own
+        old = old.replace("\n", "\r\n")
+        if "\r" not in new:
+            new = new.replace("\n", "\r\n")
     count = text.count(old)
     if count == 0:
         raise ValueError("old_string not found in file")

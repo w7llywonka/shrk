@@ -8,6 +8,7 @@ from typing import Any
 from rich.text import Text
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
+from textual.markup import escape
 from textual.widgets import Collapsible, Markdown, OptionList, Static
 from textual.widgets.option_list import Option
 
@@ -202,14 +203,15 @@ class UserMessage(Static):
 
 class NoticeLine(Static):
     def __init__(self, text: str | Text, level: str = "info") -> None:
-        super().__init__(text, classes=f"notice notice-{level}")
+        # plain strings are shown as-is: a stray "[/" in an error or path must not be parsed as markup
+        super().__init__(Text(text) if isinstance(text, str) else text, classes=f"notice notice-{level}")
 
 
 class ToolRow(Collapsible):
     """A collapsible tool call; output fills in when the result arrives."""
 
     def __init__(self, name: str, summary: str, color: str) -> None:
-        title = f"⚙ {name}" + (f"  {summary}" if summary else "")
+        title = escape(f"⚙ {name}" + (f"  {summary}" if summary else ""))  # titles are markup
         self.output = Static("…", classes="tool-output", markup=False)
         super().__init__(self.output, title=title, collapsed=True, classes="tool-row")
         self.tool_name = name
@@ -220,7 +222,7 @@ class ToolRow(Collapsible):
         shown = "\n".join(lines[:60]) + (f"\n… {len(lines) - 60} more lines" if len(lines) > 60 else "")
         self.output.update(shown or "(no output)")
         mark = "✓" if ok else "✗"
-        self.title = f"{mark} {self.tool_name}" + (f"  {self.summary}" if self.summary else "")
+        self.title = escape(f"{mark} {self.tool_name}" + (f"  {self.summary}" if self.summary else ""))
         self.add_class("ok" if ok else "failed")
 
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shrk installer for Linux.
 #
-#   curl -fsSL https://shrk.online/install.sh | bash
+#   curl -fsSL https://www.shrk.online/install.sh | bash
 #
 # - uses pipx when it's available (installs from GitHub),
 # - otherwise downloads the standalone binary (no Python needed) into
@@ -31,7 +31,7 @@ main() {
 
   echo "${blue}${bold}≋ shrk installer${reset}"
 
-  [ "$(uname -s)" = "Linux" ] || die "This installer is for Linux. On Windows run: irm https://shrk.online/install.ps1 | iex"
+  [ "$(uname -s)" = "Linux" ] || die "This installer is for Linux. On Windows run: irm https://www.shrk.online/install.ps1 | iex"
 
   local bin_dir="$HOME/.local/bin"
   local app_dir="$HOME/.local/share/shrk/bin"

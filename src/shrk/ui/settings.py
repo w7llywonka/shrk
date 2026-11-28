@@ -16,7 +16,7 @@ from textual.widgets import Button, Input, Label, Select, Static, Switch, Tabbed
 
 from ..config import CONFIG_FILE, DEFAULTS
 from ..keystore import KEY_NAMES, mask
-from .theme import BUILTIN_PREFERRED, CODE_THEMES, CUSTOM_THEMES
+from .theme import BUILTIN_PREFERRED, CUSTOM_THEMES
 
 if TYPE_CHECKING:
     from ..app import ShrkApp
@@ -118,11 +118,11 @@ class SettingsScreen(ModalScreen[None]):
                         yield self.row(Field("general.save_history", "Save conversations", "bool", help="Stored in ~/.local/share/shrk/sessions"))
                         yield self.row(Field("general.max_tool_rounds", "Max tool rounds per reply", "int", help="API/local models only"))
                         yield self.row(Field("general.system_prompt", "Custom instructions", "text", help="Added to every model's system prompt"))
+                        yield self.row(Field("general.check_updates", "Check for updates", "bool", help="Look for a new shrk release once a day at startup (/update installs it)"))
                         yield self.row(Field("github.repos_dir", "Folder for /repo clones", help="Repos you connect with /repo are cloned here unless you're already inside them"))
                 with TabPane("Appearance", id="appearance"):
                     with VerticalScroll():
                         yield self.row(Field("appearance.theme", "Theme", "choice", themes))
-                        yield self.row(Field("appearance.code_theme", "Code block theme", "choice", [(c, c) for c in CODE_THEMES]))
                         yield self.row(Field("appearance.compact", "Compact layout", "bool"))
                         yield self.row(Field("appearance.show_thinking", "Show model thinking", "bool"))
                         yield self.row(Field("appearance.show_tool_output", "Show tool calls", "bool"))

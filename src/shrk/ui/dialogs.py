@@ -1,4 +1,4 @@
-"""Small modal dialogs: permission prompt, history, text input, info."""
+"""Small modal dialogs: permission prompt, history, text input, info, confirm."""
 
 from __future__ import annotations
 
@@ -19,8 +19,21 @@ from textual.widgets.option_list import Option
 
 from ..session import Session
 
+ARM_DELAY = 0.5  # seconds a yes/no dialog ignores keys after opening
 
-class PermissionDialog(ModalScreen[str]):
+
+class _Armed:
+    """Ignore keys for a moment after the dialog opens, so letters (or Enter)
+    the user was already typing into the prompt can't answer it."""
+
+    def on_mount(self) -> None:
+        self._armed_at = time.monotonic() + ARM_DELAY
+
+    def armed(self) -> bool:
+        return time.monotonic() >= getattr(self, "_armed_at", 0)
+
+
+class PermissionDialog(_Armed, ModalScreen[str]):
     """Returns 'allow', 'always' or 'deny'."""
 
     BINDINGS = [
@@ -65,10 +78,12 @@ class PermissionDialog(ModalScreen[str]):
 
     @on(Button.Pressed)
     def _pressed(self, event: Button.Pressed) -> None:
-        self.dismiss(event.button.id or "deny")
+        if self.armed():
+            self.dismiss(event.button.id or "deny")
 
     def action_choose(self, choice: str) -> None:
-        self.dismiss(choice)
+        if self.armed() or choice == "deny":
+            self.dismiss(choice)
 
 
 class TextPrompt(ModalScreen[str | None]):
@@ -149,6 +164,37 @@ class InfoDialog(ModalScreen[None]):
             with VerticalScroll():
                 yield Static(self.body)
             yield Static(Text("esc to close", style="dim"), classes="dialog-hint")
+
+
+class ConfirmDialog(_Armed, ModalScreen[bool]):
+    """Yes/no question. Returns True for yes."""
+
+    BINDINGS = [Binding("y", "answer(True)", "Yes"), Binding("n,escape", "answer(False)", "No")]
+
+    def __init__(self, title: str, body: Any, yes: str = "Yes", no: str = "Not now") -> None:
+        super().__init__(classes="modal")
+        self.title_text = title
+        self.body = body
+        self.yes = yes
+        self.no = no
+
+    def compose(self) -> ComposeResult:
+        with Vertical(classes="dialog", id="confirm"):
+            yield Static(Text(self.title_text, style="bold"), classes="dialog-title")
+            with VerticalScroll():
+                yield Static(self.body)
+            with Horizontal(classes="dialog-buttons"):
+                yield Button(f"{self.yes}  [y]", id="yes", variant="success")
+                yield Button(f"{self.no}  [n]", id="no")
+
+    @on(Button.Pressed)
+    def _pressed(self, event: Button.Pressed) -> None:
+        if self.armed():
+            self.dismiss(event.button.id == "yes")
+
+    def action_answer(self, yes: bool) -> None:
+        if self.armed() or not yes:
+            self.dismiss(yes)
 
 
 class RepoPicker(ModalScreen[str | None]):

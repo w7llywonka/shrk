@@ -34,8 +34,29 @@ def find_binary(name: str) -> str | None:
     ]
     nvm = home / ".nvm/versions/node"
     if not oscompat.is_windows() and nvm.is_dir():
-        candidates += sorted((p / "bin" for p in nvm.iterdir()), reverse=True)
-    return oscompat.find_binary(name, candidates)
+        candidates += [p / "bin" for p in sorted(nvm.iterdir(), key=_node_version, reverse=True)]
+    found = oscompat.find_binary(name, candidates)
+    if found and not oscompat.is_windows():
+        _ensure_on_path(Path(found).parent)
+    return found
+
+
+def _node_version(p: Path) -> tuple[int, ...]:
+    """'v22.11.0' -> (22, 11, 0), so v22 sorts above v9 (a plain string sort doesn't)."""
+    try:
+        return tuple(int(x) for x in p.name.lstrip("v").split("."))
+    except ValueError:
+        return (0,)
+
+
+def _ensure_on_path(folder: Path) -> None:
+    """npm-installed CLIs start with `#!/usr/bin/env node`. When shrk is opened
+    from the applications menu, nvm's node folder isn't on PATH (nvm sets it up
+    in .bashrc), so the CLI would fail with "env: 'node': No such file". Adding
+    the folder we found it in to PATH fixes that for every child process."""
+    path = os.environ.get("PATH", "")
+    if str(folder) not in path.split(os.pathsep):
+        os.environ["PATH"] = path + os.pathsep + str(folder) if path else str(folder)
 
 
 async def run_capture(argv: list[str], timeout: float = 15, cwd: str | None = None) -> tuple[int, str, str]:
@@ -128,6 +149,7 @@ class CliProvider(Provider):
 
     kind = KIND_SUBSCRIPTION
     section = ""  # key under [subscriptions]
+    default_binary = ""  # executable name when the setting is empty (chatgpt -> codex)
     install_hint = ""
     login_argv: list[str] = []
 
@@ -140,7 +162,7 @@ class CliProvider(Provider):
 
     @property
     def binary(self) -> str | None:
-        return find_binary(self.cfg("binary") or self.section)
+        return find_binary(self.cfg("binary") or self.default_binary or self.section)
 
     def extra_args(self) -> list[str]:
         raw = self.cfg("extra_args", "") or ""

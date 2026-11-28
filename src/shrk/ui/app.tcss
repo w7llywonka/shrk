@@ -233,9 +233,13 @@ Banner > Static {
 }
 
 #history,
-#info {
+#info, #confirm {
     height: auto;
     max-height: 85%;
+}
+
+#confirm {
+    max-width: 90;
 }
 
 #history-list {
@@ -244,7 +248,7 @@ Banner > Static {
     border: none;
 }
 
-#info VerticalScroll {
+#info VerticalScroll, #confirm VerticalScroll {
     height: auto;
     max-height: 40;
 }

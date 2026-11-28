@@ -9,7 +9,7 @@
       label: "Download for Linux",
       href: REL + "shrk-linux-x86_64.tar.gz",
       prompt: "$",
-      cmd: "curl -fsSL https://shrk.online/install.sh | bash",
+      cmd: "curl -fsSL https://www.shrk.online/install.sh | bash",
       cmdLabel: "Linux one-liner.",
       tab: "tab-linux"
     },
@@ -17,7 +17,7 @@
       label: "Download for Windows",
       href: REL + "shrk-windows-x86_64.zip",
       prompt: "PS>",
-      cmd: "irm https://shrk.online/install.ps1 | iex",
+      cmd: "irm https://www.shrk.online/install.ps1 | iex",
       cmdLabel: "PowerShell one-liner.",
       tab: "tab-windows"
     },

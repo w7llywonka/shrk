@@ -97,4 +97,3 @@ BUILTIN_PREFERRED = [
     "textual-light",
 ]
 
-CODE_THEMES = ["monokai", "dracula", "nord", "one-dark", "github-dark", "gruvbox-dark", "solarized-dark", "solarized-light", "friendly"]

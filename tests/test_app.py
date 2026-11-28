@@ -34,6 +34,7 @@ def make_app(tmp_path):
 
     cfg = Config(path=tmp_path / "config.toml")
     cfg.set("general.save_history", False)
+    cfg.set("general.check_updates", False)  # no network in tests
     for k in ("claude", "chatgpt", "gemini"):
         cfg.set(f"subscriptions.{k}.binary", "/nonexistent/" + k)  # keep tests offline
     cfg.set("local.endpoints", [])

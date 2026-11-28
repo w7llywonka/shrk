@@ -26,12 +26,13 @@ COMMANDS: list[Command] = [
     Command("/theme", "switch theme", "/theme [name]"),
     Command("/cd", "change working directory", "/cd <path>"),
     Command("/doctor", "check every provider"),
+    Command("/update", "check for a new version of shrk", "/update [force]"),
     Command("/help", "show help"),
     Command("/exit", "quit"),
 ]
 
 BY_NAME = {c.name: c for c in COMMANDS}
-ALIASES = {"/repos": "/repo", "/github": "/repo", "/models": "/model", "/quit": "/exit", "/q": "/exit", "/config": "/settings", "/resume": "/history", "/keys": "/key"}
+ALIASES = {"/repos": "/repo", "/github": "/repo", "/models": "/model", "/quit": "/exit", "/q": "/exit", "/config": "/settings", "/resume": "/history", "/keys": "/key", "/upgrade": "/update"}
 
 
 def parse(line: str) -> tuple[str, str] | None:

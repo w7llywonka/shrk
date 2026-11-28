@@ -1,6 +1,6 @@
 # shrk installer for Windows (PowerShell 5.1 or 7).
 #
-#   irm https://shrk.online/install.ps1 | iex
+#   irm https://www.shrk.online/install.ps1 | iex
 #
 # Installs the standalone shrk.exe (no Python needed) for the current user:
 #   - %LOCALAPPDATA%\Programs\shrk\shrk.exe

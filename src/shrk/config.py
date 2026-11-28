@@ -43,11 +43,11 @@ DEFAULTS: dict[str, Any] = {
         "system_prompt": "",
         "max_tool_rounds": 25,
         "carry_context_on_switch": True,
+        "check_updates": True,
     },
     "appearance": {
         "theme": "shrk",
         "logo": "shark",  # shark | kitten | none
-        "code_theme": "monokai",
         "compact": False,
         "show_timestamps": False,
         "show_thinking": True,

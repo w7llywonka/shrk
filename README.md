@@ -35,7 +35,7 @@ shrk runs on **Linux** and **Windows 10/11** (64-bit). Downloads and docs: **htt
 ### Linux
 
 ```bash
-curl -fsSL https://shrk.online/install.sh | bash
+curl -fsSL https://www.shrk.online/install.sh | bash
 ```
 
 Uses `pipx` if you have it, otherwise installs the standalone binary (no Python needed) into `~/.local/share/shrk/bin` and links `~/.local/bin/shrk`. It adds **shrk** to the applications menu with its pixel-shark icon and tells you which engines are still missing. It never uses sudo; run it again to update.
@@ -45,10 +45,12 @@ Uses `pipx` if you have it, otherwise installs the standalone binary (no Python 
 In PowerShell (no admin rights needed):
 
 ```powershell
-irm https://shrk.online/install.ps1 | iex
+irm https://www.shrk.online/install.ps1 | iex
 ```
 
-Installs `shrk.exe` into `%LOCALAPPDATA%\Programs\shrk`, adds it to your user PATH and adds a Start Menu shortcut (opens in Windows Terminal if you have it). Run it again to update. Settings and API keys live in `%APPDATA%\shrk`, conversations in `%LOCALAPPDATA%\shrk`; the standalone build stores API keys in Windows Credential Manager.
+From Command Prompt instead: `powershell -c "irm https://www.shrk.online/install.ps1 | iex"`.
+
+Installs `shrk.exe` into `%LOCALAPPDATA%\Programs\shrk`, adds it to your user PATH and adds a Start Menu shortcut (opens in Windows Terminal if you have it). Run it again, or type `/update` in shrk, to update. Settings and API keys live in `%APPDATA%\shrk`, conversations in `%LOCALAPPDATA%\shrk`; the standalone build stores API keys in Windows Credential Manager.
 
 ### Standalone downloads
 
@@ -100,11 +102,13 @@ Then run `shrk`. You can also pass a working directory and model, e.g. `shrk ~/p
 |---|---|
 | `/model [ref]` | Model picker across every provider (or `ctrl+k`) |
 | `/settings [tab]` | Edit everything (or `ctrl+s`): general, appearance, subscriptions, API keys, local models, agent permissions, shortcuts, raw TOML |
-| `/login`, `/logout` | Sign a subscription in or out |
+| `/login`, `/logout` | Sign a subscription (or GitHub) in or out |
+| `/repo [owner/name \| url \| off]` | Connect a GitHub repo to this chat (clones it if needed) |
 | `/key <provider>` | Add an API key |
 | `/import <file.gguf \| url>` | Add a local model |
 | `/new`, `/history` | New chat (`ctrl+n`), resume a saved one (`ctrl+r`) |
-| `/theme [name]` | `shrk` (ocean, default), `shrk-light`, `shrk-reef`; turn the waves and bubbles off in `/settings` → Appearance → Animations, tokyo-night, catppuccin, nord, gruvbox, dracula… |
+| `/theme [name]` | `shrk` (ocean, default), `shrk-light`, `shrk-reef`, tokyo-night, catppuccin, nord, gruvbox, dracula…; turn the waves and bubbles off in `/settings` → Appearance → Animations |
+| `/update` | Check for a new version and install it (also `shrk --update`) |
 | `/cd <dir>`, `/clear`, `/doctor`, `/help`, `/exit` | |
 
 - Press `esc` to stop a reply.
