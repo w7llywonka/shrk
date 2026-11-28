@@ -53,18 +53,32 @@ class ApiError(Exception):
 def _error_text(body: str) -> str:
     try:
         data = json.loads(body)
-        err = data.get("error", data)
+        if isinstance(data, list):  # Gemini wraps errors in a list
+            return _error_text(json.dumps(data[0])) if data else body[:300]
+        err = data.get("error", data) if isinstance(data, dict) else data
         if isinstance(err, dict):
             return str(err.get("message") or err)
-        if isinstance(data, list) and data:
-            return _error_text(json.dumps(data[0]))
         return str(err)
     except Exception:
         return body[:300]
 
 
+async def _lines(resp: httpx.Response) -> AsyncIterator[str]:
+    """Split on \n only. httpx's aiter_lines() uses str.splitlines(), which also
+    breaks on U+2028/U+2029/U+0085 — characters JSON may carry unescaped —
+    and would cut a data: line in two."""
+    buf = ""
+    async for chunk in resp.aiter_text():
+        buf += chunk
+        *lines, buf = buf.split("\n")
+        for line in lines:
+            yield line.removesuffix("\r")
+    if buf:
+        yield buf.removesuffix("\r")
+
+
 async def sse_lines(resp: httpx.Response) -> AsyncIterator[dict[str, Any]]:
-    async for line in resp.aiter_lines():
+    async for line in _lines(resp):
         if not line.startswith("data:"):
             continue
         data = line[5:].strip()

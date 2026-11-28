@@ -14,9 +14,17 @@ from textual.screen import ModalScreen
 from textual.widget import Widget
 from textual.widgets import Button, Input, Label, Select, Static, Switch, TabbedContent, TabPane, TextArea
 
-from ..config import CONFIG_FILE, DEFAULTS
+from ..config import CONFIG_FILE, DATA_DIR, DEFAULTS
 from ..keystore import KEY_NAMES, mask
 from .theme import BUILTIN_PREFERRED, CUSTOM_THEMES
+
+
+def _home_short(path) -> str:
+    from pathlib import Path
+
+    home = str(Path.home())
+    p = str(path)
+    return "~" + p[len(home):] if p.startswith(home) else p
 
 if TYPE_CHECKING:
     from ..app import ShrkApp
@@ -52,7 +60,14 @@ CODEX_SANDBOX = [
     ("read-only", "read-only"),
     ("danger-full-access — no sandbox", "danger-full-access"),
 ]
-CODEX_EFFORT = [(x, x) for x in ("default", "minimal", "low", "medium", "high", "xhigh")]
+def codex_effort_choices(current: str = "") -> list[tuple[str, str]]:
+    """What this ChatGPT account's models accept ("minimal" isn't valid everywhere)."""
+    from ..providers.codex_sub import known_efforts
+
+    values = ["default", *known_efforts()]
+    if current and current not in values:  # keep a value set by hand selectable
+        values.append(current)
+    return [(x, x) for x in values]
 GEMINI_APPROVAL = [
     ("auto_edit — edits allowed, shell blocked", "auto_edit"),
     ("default — anything needing approval is blocked", "default"),
@@ -115,7 +130,7 @@ class SettingsScreen(ModalScreen[None]):
                     with VerticalScroll():
                         yield self.row(Field("general.default_model", "Default model", help="provider:model, e.g. claude:opus, chatgpt:default, openrouter:meta-llama/llama-3.3-70b-instruct"))
                         yield self.row(Field("general.carry_context_on_switch", "Carry conversation when switching models", "bool", help="Send earlier turns to the new model so it can pick up where the last left off"))
-                        yield self.row(Field("general.save_history", "Save conversations", "bool", help="Stored in ~/.local/share/shrk/sessions"))
+                        yield self.row(Field("general.save_history", "Save conversations", "bool", help=f"Stored in {_home_short(DATA_DIR / 'sessions')}"))
                         yield self.row(Field("general.max_tool_rounds", "Max tool rounds per reply", "int", help="API/local models only"))
                         yield self.row(Field("general.system_prompt", "Custom instructions", "text", help="Added to every model's system prompt"))
                         yield self.row(Field("general.check_updates", "Check for updates", "bool", help="Look for a new shrk release once a day at startup (/update installs it)"))
@@ -139,7 +154,8 @@ class SettingsScreen(ModalScreen[None]):
                             ("claude", "✻ Claude  (Pro / Max)", [Field("subscriptions.claude.permission_mode", "Permission mode", "choice", CLAUDE_MODES)]),
                             ("chatgpt", "◎ ChatGPT  (Plus / Pro / Team)", [
                                 Field("subscriptions.chatgpt.sandbox", "Sandbox", "choice", CODEX_SANDBOX),
-                                Field("subscriptions.chatgpt.reasoning_effort", "Reasoning effort", "choice", CODEX_EFFORT),
+                                Field("subscriptions.chatgpt.reasoning_effort", "Reasoning effort", "choice",
+                                      codex_effort_choices(str(self.cfg.get("subscriptions.chatgpt.reasoning_effort", "") or ""))),
                             ]),
                             ("gemini", "✦ Gemini  (Google account / AI Pro)", [Field("subscriptions.gemini.approval_mode", "Approval mode", "choice", GEMINI_APPROVAL)]),
                         ):

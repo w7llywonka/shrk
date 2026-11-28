@@ -62,14 +62,23 @@ class SecretStore:
         return f"{self.path} (your user profile)" if os.name == "nt" else f"{self.path} (chmod 600)"
 
     def _read_file(self) -> dict[str, str]:
+        self._unreadable = False
         if not self.path.exists():
             return {}
         try:
-            return dict(tomllib.loads(self.path.read_text(encoding="utf-8")))
+            return dict(tomllib.loads(self.path.read_text(encoding="utf-8-sig")))  # tolerate a BOM
         except Exception:
+            self._unreadable = True
             return {}
 
     def _write_file(self, data: dict[str, str]) -> None:
+        if getattr(self, "_unreadable", False) and self.path.exists():
+            # don't overwrite keys we couldn't read: keep the old file for recovery
+            backup = self.path.with_suffix(".toml.broken")
+            try:
+                self.path.replace(backup)
+            except OSError:
+                pass
         self.path.parent.mkdir(parents=True, exist_ok=True)
         fd = os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as fh:

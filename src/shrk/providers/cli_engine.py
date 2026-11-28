@@ -113,9 +113,12 @@ class JsonLineProcess:
         err_task = asyncio.create_task(drain_stderr())
         try:
             if self.stdin_text is not None and proc.stdin:
-                proc.stdin.write(self.stdin_text.encode())
-                await proc.stdin.drain()
-                proc.stdin.close()
+                try:
+                    proc.stdin.write(self.stdin_text.encode())
+                    await proc.stdin.drain()
+                    proc.stdin.close()
+                except (BrokenPipeError, ConnectionResetError):
+                    pass  # the CLI exited early; its stderr (read below) says why
             assert proc.stdout
             while True:
                 line = await proc.stdout.readline()
@@ -166,6 +169,8 @@ class CliProvider(Provider):
 
     def extra_args(self) -> list[str]:
         raw = self.cfg("extra_args", "") or ""
+        if oscompat.is_windows():  # POSIX rules would eat the backslashes in C:\paths
+            return [tok[1:-1] if len(tok) > 1 and tok[0] == tok[-1] == '"' else tok for tok in shlex.split(raw, posix=False)]
         return shlex.split(raw)
 
     def login_command(self) -> list[str] | None:

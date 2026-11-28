@@ -87,10 +87,10 @@ class GeminiSubscription(CliProvider):
             unresolved = oscompat.is_batch(oscompat.resolve_command([argv[0]])[0])
             limit = 0 if unresolved else WIN_ARGV_LIMIT
         if len(full.encode()) < limit:
-            argv += ["-p", full]
+            argv.append(f"--prompt={full}")  # "-p <text>" breaks when the text starts with "-"
         else:
             stdin = full
-            argv += ["-p", "Continue the conversation above: reply to the final User message."]
+            argv.append("--prompt=Continue the conversation above: reply to the final User message.")
 
         proc = JsonLineProcess(argv, cwd=ctx.cwd, stdin_text=stdin)
         parser = GeminiParser()
@@ -107,6 +107,8 @@ class GeminiParser:
     def __init__(self) -> None:
         self.finished = False
         self.error = ""
+        self._after_tool = False  # text after a tool call starts a new paragraph
+        self._had_text = False
 
     def feed(self, obj: dict[str, Any]) -> list[Event]:
         t = obj.get("type")
@@ -114,6 +116,10 @@ class GeminiParser:
         if t == "message" and obj.get("role") == "assistant":
             content = obj.get("content", "")
             if isinstance(content, str) and content:
+                if self._after_tool and self._had_text:
+                    content = "\n\n" + content.lstrip("\n")
+                self._after_tool = False
+                self._had_text = True
                 out.append(TextDelta(content))
         elif t == "thought":
             out.append(Thinking(str(obj.get("content") or obj.get("subject") or "")))
@@ -126,6 +132,7 @@ class GeminiParser:
             if output is None and obj.get("error"):
                 output = (obj["error"] or {}).get("message", "") if isinstance(obj["error"], dict) else str(obj["error"])
             out.append(ToolResult(obj.get("tool_id", ""), str(output or ""), obj.get("status") != "error"))
+            self._after_tool = True
         elif t == "error":
             msg = obj.get("message", "error")
             if obj.get("severity") == "warning":

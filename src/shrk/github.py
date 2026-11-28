@@ -14,7 +14,8 @@ from pathlib import Path
 from .providers.cli_engine import find_binary, run_capture
 
 REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
-URL_RE = re.compile(r"github\.com[:/]+([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?/?$")
+# also accepts browser URLs like …/owner/name/tree/main, …#readme, …?tab=x
+URL_RE = re.compile(r"github\.com[:/]+([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?(?:[/?#].*)?$")
 
 GH_INSTALL_HINT = (
     "GitHub CLI isn't installed. Linux: sudo apt install gh  ·  Windows: winget install GitHub.cli  ·  "

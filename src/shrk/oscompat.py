@@ -186,12 +186,13 @@ def new_group_kwargs() -> dict[str, Any]:
     return {"start_new_session": True}
 
 
-async def terminate_tree(proc: asyncio.subprocess.Process) -> None:
+async def terminate_tree(proc: asyncio.subprocess.Process, grace: float = 2.0) -> None:
     """Stop a child started with new_group_kwargs() and everything it spawned
-    (Codex and Gemini run as node -> native child)."""
-    if proc.returncode is not None:
-        return
+    (Codex and Gemini run as node -> native child; a shell may have
+    background jobs). SIGTERM first, SIGKILL whatever is left after `grace`."""
     if is_windows():
+        if proc.returncode is not None:
+            return
         try:
             killer = await asyncio.create_subprocess_exec(
                 "taskkill", "/PID", str(proc.pid), "/T", "/F",
@@ -208,13 +209,28 @@ async def terminate_tree(proc: asyncio.subprocess.Process) -> None:
             except ProcessLookupError:
                 pass
         return
+    # the process group outlives its leader, so signal it even when the
+    # leader has already exited (e.g. `sleep 100 &` from a shell)
     try:
         os.killpg(proc.pid, signal.SIGTERM)
-    except (ProcessLookupError, PermissionError):
+    except ProcessLookupError:
+        return  # nothing left in the group
+    except PermissionError:
+        if proc.returncode is None:
+            try:
+                proc.kill()
+            except ProcessLookupError:
+                pass
+        return
+    if proc.returncode is None:
         try:
-            proc.kill()
-        except ProcessLookupError:
+            await asyncio.wait_for(proc.wait(), grace)
+        except asyncio.TimeoutError:
             pass
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)  # anything that ignored SIGTERM
+    except (ProcessLookupError, PermissionError):
+        pass
 
 
 # -- the agent's shell tool -----------------------------------------------

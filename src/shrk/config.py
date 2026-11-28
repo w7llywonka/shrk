@@ -154,13 +154,25 @@ class Config:
     @classmethod
     def load(cls, path: Path = CONFIG_FILE) -> "Config":
         data: dict[str, Any] = {}
+        error = ""
         if path.exists():
             try:
-                data = tomllib.loads(path.read_text(encoding="utf-8"))
-            except (tomllib.TOMLDecodeError, OSError):
+                # utf-8-sig: Notepad / PowerShell 5.1 may save the file with a BOM
+                data = tomllib.loads(path.read_text(encoding="utf-8-sig"))
+            except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
                 backup = path.with_suffix(".toml.broken")
-                path.replace(backup)
-        return cls(data, path)
+                try:
+                    path.replace(backup)
+                    error = f"Your config file had an error ({exc}), so shrk started with defaults. The old file is at {backup}"
+                except OSError:
+                    error = f"Your config file had an error ({exc}); using defaults for now."
+            except OSError as exc:
+                error = f"Couldn't read {path} ({exc}); using defaults for now."
+        cfg = cls(data, path)
+        cfg.load_error = error
+        return cfg
+
+    load_error: str = ""
 
     def save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)

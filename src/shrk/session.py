@@ -77,7 +77,7 @@ class Session:
 
     @classmethod
     def load(cls, path: Path) -> "Session":
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
         msgs = [Message(**m) for m in data.pop("messages", [])]
         return cls(messages=msgs, **data)
 

@@ -17,7 +17,7 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 from textual import on, work
-from textual.app import App, ComposeResult, SuspendNotSupported
+from textual.app import App, ComposeResult, SuspendNotSupported, SystemCommand
 from textual.binding import Binding
 from textual.containers import VerticalScroll
 from textual.widgets import Footer, Input, OptionList, Static
@@ -123,6 +123,14 @@ class ShrkApp(App):
         for theme in CUSTOM_THEMES:
             self.register_theme(theme)
 
+    def get_system_commands(self, screen):
+        """ctrl+p palette: shrk's own commands first, then Textual's."""
+        no_arg = {"/model", "/settings", "/new", "/history", "/repo", "/doctor", "/update", "/help", "/clear", "/theme"}
+        for c in COMMANDS:
+            if c.name in no_arg:
+                yield SystemCommand(f"shrk: {c.name}", c.help, lambda n=c.name: self.run_command(n, ""))
+        yield from super().get_system_commands(screen)
+
     # ------------------------------------------------------------ layout
     def compose(self) -> ComposeResult:
         yield StatusBar(id="topbar")
@@ -137,6 +145,8 @@ class ShrkApp(App):
         self.apply_config(rebuild=False)
         await self.new_chat()
         self.query_one("#prompt").focus()
+        if getattr(self.config, "load_error", ""):
+            self.note(self.config.load_error, "warning")
         self.check_providers()
         if self.config.get("general.check_updates", True):
             self.check_for_update()
@@ -228,6 +238,7 @@ class ShrkApp(App):
             self.chat.mount(Banner(f"v{__version__} · Claude · ChatGPT · Gemini · OpenRouter · local", mascot=self.config.get("appearance.logo", "shark"),
                                    animate=bool(self.config.get("appearance.animations", True)), id="banner"))
         self.chat.mount(Static("", id="provider-summary", classes="provider-summary"))
+        self.call_after_refresh(self.render_provider_cards)  # a new chat shows the cards again
         self.chat.mount(NoticeLine(Text("Type a message, or / for commands. /model to switch · /settings to configure · /help", style="dim")))
         self.update_status()
 
@@ -253,7 +264,8 @@ class ShrkApp(App):
             body.append(p.name, style="bold" if st.ready else "dim bold")
             body.append("\n")
             body.append("● " if st.ready else "○ ", style="green" if st.ready else "yellow")
-            body.append(st.detail if st.ready else (st.fix or st.detail), style="" if st.ready else "dim")
+            hint = st.fix if st.fix and len(st.fix) <= 28 else st.detail  # cards are 34 wide
+            body.append(st.detail if st.ready else hint, style="" if st.ready else "dim")
             cards.append(Panel(body, box=box.ROUNDED, border_style=p.color if st.ready else "grey30",
                                padding=(0, 1), width=34, height=4))
         per_row = max(1, min(len(cards), (self.size.width - 6) // 35, 4))
@@ -869,9 +881,9 @@ class ShrkApp(App):
             if p is None:
                 continue
             table.add_row(
-                Text(p.icon, style=f"bold {p.color}"), p.name, KIND_SHORT.get(p.kind, p.kind),
+                Text(p.icon, style=f"bold {p.color}"), Text(p.name), Text(KIND_SHORT.get(p.kind, p.kind)),
                 Text(("● " if st.ready else "○ ") + st.detail, style="green" if st.ready else "yellow"),
-                st.fix if not st.ready else "",
+                Text(st.fix if not st.ready else ""),
             )
         extra = Text("\n")
         for tool, hint in (("node", "Node 20+ (for Codex and Gemini CLIs): https://nodejs.org or nvm"),
@@ -889,12 +901,13 @@ class ShrkApp(App):
         table.add_column(style="bold")
         table.add_column(style="dim")
         for c in COMMANDS:
-            table.add_row(c.usage or c.name, c.help)
+            table.add_row(Text(c.usage or c.name), Text(c.help))  # plain Text: "[tab]" isn't markup
         kb = self.config.get("keybindings", {})
         keys = Text("\nShortcuts\n", style="bold")
         keys.append(
-            f"  {kb.get('model_picker')} model · {kb.get('settings')} settings · {kb.get('new_chat')} new chat · "
-            f"{kb.get('history')} history · {kb.get('cancel')} stop · ctrl+p command palette · ctrl+q quit\n",
+            f"  {kb.get('model_picker') or 'ctrl+k'} model · {kb.get('settings') or 'ctrl+s'} settings · "
+            f"{kb.get('new_chat') or 'ctrl+n'} new chat · {kb.get('history') or 'ctrl+r'} history · "
+            f"{kb.get('cancel') or 'escape'} stop · ctrl+p command palette · ctrl+q quit\n",
             style="dim",
         )
         keys.append("\nModel refs look like ", style="dim")
@@ -907,12 +920,17 @@ class ShrkApp(App):
 def build_app(config: Config, cwd: str, model: str | None = None) -> ShrkApp:
     """Subclass with bindings taken from the config."""
     kb = config.get("keybindings", {}) or {}
+
+    def key(name: str, default: str) -> str:
+        value = str(kb.get(name) or "").strip()  # a cleared shortcut falls back instead of crashing
+        return value or default
+
     bindings = [
-        Binding(kb.get("model_picker", "ctrl+k"), "model_picker", "Model", priority=True),
-        Binding(kb.get("settings", "ctrl+s"), "settings", "Settings", priority=True),
-        Binding(kb.get("new_chat", "ctrl+n"), "new_chat", "New", priority=True),
-        Binding(kb.get("history", "ctrl+r"), "history", "History", priority=True),
-        Binding(kb.get("cancel", "escape"), "cancel", "Stop", show=False),
+        Binding(key("model_picker", "ctrl+k"), "model_picker", "Model", priority=True),
+        Binding(key("settings", "ctrl+s"), "settings", "Settings", priority=True),
+        Binding(key("new_chat", "ctrl+n"), "new_chat", "New", priority=True),
+        Binding(key("history", "ctrl+r"), "history", "History", priority=True),
+        Binding(key("cancel", "escape"), "cancel", "Stop", show=False),
         Binding("ctrl+q", "quit", "Quit", priority=True),
     ]
     cls = type("ShrkApp", (ShrkApp,), {"BINDINGS": bindings, "__module__": __name__})

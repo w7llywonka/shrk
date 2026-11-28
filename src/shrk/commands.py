@@ -42,6 +42,8 @@ def parse(line: str) -> tuple[str, str] | None:
         return None
     name, _, arg = line.partition(" ")
     name = ALIASES.get(name.lower(), name.lower())
+    if name not in BY_NAME and ("/" in name[1:] or "\\" in name):
+        return None  # "/etc/fstab is broken, why?" is a message, not a command
     return name, arg.strip()
 
 

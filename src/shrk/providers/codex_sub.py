@@ -34,6 +34,21 @@ from .cli_engine import CliProvider, JsonLineProcess, run_capture
 from .summaries import summarize_args
 
 
+EFFORTS_FILE = DATA_DIR / "codex_efforts.json"
+FALLBACK_EFFORTS = ["low", "medium", "high", "xhigh"]
+
+
+def known_efforts() -> list[str]:
+    """Reasoning efforts this account's models accept (from `codex debug models`)."""
+    try:
+        efforts = json.loads(EFFORTS_FILE.read_text(encoding="utf-8"))
+        if isinstance(efforts, list) and all(isinstance(e, str) for e in efforts) and efforts:
+            return efforts
+    except (OSError, ValueError):
+        pass
+    return FALLBACK_EFFORTS
+
+
 class ChatGPTSubscription(CliProvider):
     key = "chatgpt"
     name = "ChatGPT"
@@ -97,6 +112,18 @@ class ChatGPTSubscription(CliProvider):
         items = data.get("models", []) if isinstance(data, dict) else data
         listed = [m for m in items if isinstance(m, dict) and m.get("slug") and m.get("visibility", "list") == "list"]
         listed.sort(key=lambda m: m.get("priority", 999))
+        efforts: list[str] = []
+        for m in listed:
+            for level in m.get("supported_reasoning_levels") or []:
+                e = level.get("effort") if isinstance(level, dict) else level
+                if isinstance(e, str) and e not in efforts:
+                    efforts.append(e)
+        if efforts:  # for the "Reasoning effort" choice in /settings
+            try:
+                EFFORTS_FILE.parent.mkdir(parents=True, exist_ok=True)
+                EFFORTS_FILE.write_text(json.dumps(efforts), encoding="utf-8")
+            except OSError:
+                pass
         return [
             ModelInfo(self.key, m["slug"], m.get("display_name") or m["slug"], (m.get("description") or "")[:60])
             for m in listed

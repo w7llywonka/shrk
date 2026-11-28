@@ -142,6 +142,8 @@ class HistoryPicker(ModalScreen[Path | None]):
             if models:
                 t.append(f"  {', '.join(models)}", style="dim italic")
             ol.add_option(Option(t, id=str(i)))
+        if ol.option_count:
+            ol.highlighted = 0  # so Enter opens the newest chat straight away
         ol.focus()
 
     @on(OptionList.OptionSelected)
@@ -252,10 +254,14 @@ class RepoPicker(ModalScreen[str | None]):
     def _submit(self, event: Input.Submitted) -> None:
         ol = self.query_one("#repo-list", OptionList)
         typed = event.value.strip()
-        if "/" in typed and (ol.highlighted_option is None or ol.highlighted_option.id != typed):
+        opt = ol.highlighted_option
+        exact = next((r["nameWithOwner"] for r in self.repos if r.get("nameWithOwner", "").lower() == typed.lower()), None)
+        if exact:
+            self.dismiss(exact)
+        elif opt is not None and opt.id:  # partial text: take the highlighted match
+            self.dismiss(opt.id)
+        elif "/" in typed:  # nothing matches: connect any repo by owner/name or URL
             self.dismiss(typed)
-        elif ol.highlighted_option is not None and ol.highlighted_option.id:
-            self.dismiss(ol.highlighted_option.id)
 
     @on(OptionList.OptionSelected, "#repo-list")
     def _selected(self, event: OptionList.OptionSelected) -> None:

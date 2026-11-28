@@ -65,11 +65,11 @@ class _Bubbles(Static):
 
     def __init__(self, animate: bool) -> None:
         super().__init__()
-        self.animate = animate
+        self.animated = animate
         self.frame = 0
 
     def on_mount(self) -> None:
-        if self.animate:
+        if self.animated:
             self.set_interval(0.7, self._tick)
 
     def _tick(self) -> None:
@@ -81,7 +81,7 @@ class _Bubbles(Static):
         rows = 20 if big else 10
         width = 5
         grid = [[" "] * width for _ in range(rows)]
-        if self.animate:
+        if self.animated:
             base = max(rows // 2, 4)
             for k in range(3):
                 r = base - ((self.frame + k * 3) % (base + 1))
@@ -118,12 +118,12 @@ class Banner(Horizontal):
         super().__init__(**kw)
         self.subtitle = subtitle
         self.mascot = mascot
-        self.animate = animate
+        self.animated = animate
 
     def compose(self) -> ComposeResult:
         if self.mascot != "none":
             yield _BannerArt(self.mascot)
-            yield _Bubbles(self.animate)
+            yield _Bubbles(self.animated)
         yield _BannerText(self.subtitle)
 
     def on_mount(self) -> None:
@@ -141,12 +141,12 @@ class Waves(Static):
 
     def __init__(self, animate: bool = True, **kw: Any) -> None:
         super().__init__(**kw)
-        self.animate = animate
+        self.animated = animate
         self.phase = 0.0
 
     def on_mount(self) -> None:
         # a calm frame rate: every redraw resends the whole strip to the terminal
-        if self.animate:
+        if self.animated:
             self.set_interval(0.3, self._tick)
 
     def _tick(self) -> None:
@@ -295,8 +295,30 @@ class AssistantMessage(Vertical):
             self._md = Markdown("", classes="msg-body")
             await self.mount(self._md)
             self._stream = Markdown.get_stream(self._md)
+            self._line, self._in_fence = "", False
         self.text += delta
-        await self._stream.write(delta)
+        await self._stream.write(self._hard_breaks(delta))
+
+    def _hard_breaks(self, delta: str) -> str:
+        """Keep the model's line breaks: Markdown joins single newlines into one
+        paragraph, so a list of lines ("1", "2", "3") would run together. Outside
+        code fences a newline after text becomes a hard break ("  \n")."""
+        out = []
+        for ch in delta:
+            if ch != "\n":
+                self._line += ch
+                out.append(ch)
+                continue
+            line = self._line.strip()
+            if line.startswith(("```", "~~~")):
+                self._in_fence = not self._in_fence
+                out.append("\n")
+            elif self._in_fence or not line or line.endswith("\\") or self._line.endswith("  "):
+                out.append("\n")
+            else:
+                out.append("  \n")
+            self._line = ""
+        return "".join(out)
 
     async def _close_text(self) -> None:
         if self._stream is not None:

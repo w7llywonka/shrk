@@ -61,7 +61,7 @@ class ModelPicker(ModalScreen[str | None]):
         self.registry = registry
         self.current = current
         self.groups: dict[str, tuple[Provider, Status | None, list[ModelInfo]]] = {}
-        self.loading: set[str] = set()
+        self.pending: set[str] = set()  # providers whose models are still loading (not "loading": that is Textual's full-screen spinner)
 
     def compose(self) -> ComposeResult:
         with Vertical(id="picker", classes="dialog"):
@@ -78,7 +78,7 @@ class ModelPicker(ModalScreen[str | None]):
             cached = self.registry.cached_models(p.key)
             self.groups[p.key] = (p, self.registry.cached_status(p.key), cached)
             if not cached:
-                self.loading.add(p.key)
+                self.pending.add(p.key)
         self.refresh_list()
         self.load_all()
 
@@ -87,7 +87,7 @@ class ModelPicker(ModalScreen[str | None]):
         async def one(p: Provider) -> None:
             status, models = await asyncio.gather(self.registry.status(p.key), self.registry.models_for(p.key))
             self.groups[p.key] = (p, status, models)
-            self.loading.discard(p.key)
+            self.pending.discard(p.key)
             self.refresh_list()
 
         await asyncio.gather(*(one(p) for p in self.registry.ordered()))
@@ -130,7 +130,7 @@ class ModelPicker(ModalScreen[str | None]):
             head.append(f"  ● {status.detail}", style="green")
             ol.add_option(Option(head, id=f"hdr:{key}", disabled=True))
             idx += 1
-            if key in self.loading and not models:
+            if key in self.pending and not models:
                 ol.add_option(Option(Text("    loading models…", style="dim italic"), disabled=True))
                 idx += 1
             for sc, m in shown[:200]:
@@ -160,7 +160,7 @@ class ModelPicker(ModalScreen[str | None]):
                 if best is None or key_rank < best[0]:
                     best = (key_rank, idx)
                 idx += 1
-            if not models and key not in self.loading:
+            if not models and key not in self.pending:
                 ol.add_option(Option(Text("    no models reported", style="dim"), disabled=True))
                 idx += 1
         if checking:
