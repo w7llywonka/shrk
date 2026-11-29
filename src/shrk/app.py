@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+import httpx
 from rich import box
 from rich.panel import Panel
 from rich.table import Table
@@ -25,6 +26,7 @@ from textual.widgets import Footer, Input, OptionList, Static
 from . import __version__, clipboard, github, oscompat, updater
 from . import usage as usage_log
 from .usage import codex_usage, openrouter_balance
+from .providers.claude_sub import window_label
 from .providers.codex_sub import known_efforts
 from .providers.vision import can_read_images
 from .commands import BY_NAME, COMMANDS, parse, popup_entries
@@ -335,6 +337,13 @@ class ShrkApp(App):
     async def fetch_quotas(self) -> None:
         """Ask the accounts how much of their quota is used (quietly; failures just leave the panel as is)."""
         providers = {p.key: p for p in self.registry.ordered()}
+        claude = providers.get("claude")
+        if claude and claude.enabled and (token := await usage_log.claude_token()):
+            try:
+                readings = await asyncio.wait_for(usage_log.claude_windows(token), 10)
+                claude.windows.update({window_label(name): pct / 100 for name, pct in readings})
+            except (httpx.HTTPError, ValueError, asyncio.TimeoutError, AttributeError, TypeError):
+                pass
         chatgpt = providers.get("chatgpt")
         if chatgpt and chatgpt.enabled and chatgpt.binary:
             try:
@@ -552,7 +561,7 @@ class ShrkApp(App):
             self.busy = False
             self.update_status()
             self.refresh_panels()
-            if provider.key in ("chatgpt", "openrouter"):
+            if provider.key in ("claude", "chatgpt", "openrouter"):
                 self.fetch_quotas()
             self.chat.scroll_end(animate=False)
 
@@ -627,7 +636,15 @@ class ShrkApp(App):
                 except (OSError, ValueError, asyncio.TimeoutError, AttributeError, TypeError):
                     return "Quota unavailable · check /status in Codex"
             if p.key == "claude":
-                return getattr(p, "last_quota", "") or "Check /usage in Claude Code"
+                fallback = getattr(p, "last_quota", "") or "Check /usage in Claude Code"
+                token = await usage_log.claude_token()
+                if not token:
+                    return fallback
+                try:
+                    readings = await asyncio.wait_for(usage_log.claude_windows(token, fresh=True), 10)
+                except (httpx.HTTPError, ValueError, asyncio.TimeoutError, TypeError):
+                    return fallback
+                return ", ".join(f"{window_label(name)} · {pct:g}% used" for name, pct in readings) or fallback
             if p.key == "gemini":
                 return "Check /stats in Gemini CLI"
             key = self.keys.get("gemini" if p.key == "google" else p.key)

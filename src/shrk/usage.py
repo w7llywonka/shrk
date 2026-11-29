@@ -4,6 +4,8 @@ graphics (bar graph, meters) the side panels draw."""
 import asyncio
 import datetime
 import json
+import os
+import sys
 import time
 from pathlib import Path
 
@@ -65,6 +67,74 @@ async def codex_usage(binary):
         return "Codex CLI unavailable"
     text = ", ".join(f"{name} {label} · {used:g}% used" for name, label, used in readings)
     return text or "Quota unavailable · check /status in Codex"
+
+
+CLAUDE_USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
+
+
+async def claude_token(env=None, home=None):
+    """The OAuth access token Claude Code signed in with, or None (missing or expired)."""
+    env = os.environ if env is None else env
+    home = Path.home() if home is None else home
+    raw = None
+    config_dir = Path(env.get("CLAUDE_CONFIG_DIR") or home / ".claude")
+    try:
+        raw = (config_dir / ".credentials.json").read_text(encoding="utf-8")
+    except OSError:
+        if sys.platform == "darwin":  # Claude Code keeps it in the login keychain on macOS
+            try:
+                proc = await asyncio.create_subprocess_exec(
+                    "security", "find-generic-password", "-s", "Claude Code-credentials", "-w",
+                    stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+                )
+                out, _ = await asyncio.wait_for(proc.communicate(), 5)
+                raw = out.decode() if proc.returncode == 0 else None
+            except (OSError, asyncio.TimeoutError):
+                raw = None
+    try:
+        oauth = json.loads(raw or "")["claudeAiOauth"]
+        token = oauth["accessToken"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    expires = oauth.get("expiresAt")
+    if isinstance(expires, (int, float)) and expires / 1000 < time.time():
+        return None  # Claude Code refreshes it on its next run
+    return token if isinstance(token, str) and token else None
+
+
+CLAUDE_MIN_INTERVAL = 180  # seconds; the endpoint rate-limits hard (429) if polled often
+_claude_cache = {"at": 0.0, "readings": None}
+
+
+async def claude_windows(token, *, fresh=False):
+    """Claude subscription quota as [(window name, percent used)], e.g. [("five_hour", 3.0)].
+
+    Reuses the last reading for a few minutes unless `fresh`; a 429 also falls back to it.
+    """
+    cached = _claude_cache["readings"]
+    if cached is not None and not fresh and time.time() - _claude_cache["at"] < CLAUDE_MIN_INTERVAL:
+        return cached
+    try:
+        readings = await _fetch_claude_windows(token)
+    except httpx.HTTPStatusError as e:
+        if e.response.status_code == 429 and cached is not None:
+            return cached
+        raise
+    _claude_cache.update(at=time.time(), readings=readings)
+    return readings
+
+
+async def _fetch_claude_windows(token):
+    async with httpx.AsyncClient(timeout=6) as client:
+        response = await client.get(CLAUDE_USAGE_URL, headers={
+            "Authorization": f"Bearer {token}", "anthropic-beta": "oauth-2025-04-20"})
+        response.raise_for_status()
+        data = response.json()
+    readings = []
+    for name, window in (data.items() if isinstance(data, dict) else ()):
+        if isinstance(window, dict) and "resets_at" in window and isinstance(window.get("utilization"), (int, float)):
+            readings.append((name, float(window["utilization"])))
+    return readings
 
 
 async def openrouter_balance(base_url, key):

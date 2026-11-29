@@ -61,11 +61,14 @@ def family_of(model_id: str) -> str:
 
 
 def window_label(name: str) -> str:
-    """'five_hour' -> '5h', 'seven_day_opus' -> '7d opus'."""
+    """'five_hour' -> '5h', 'seven_day_opus' -> '7d opus', 'seven_day_sonnet' -> '7d sonnet'."""
     short = {"five_hour": "5h", "seven_day": "7d", "hour": "1h", "day": "1d"}
-    base, _, rest = name.partition("_opus")
-    label = short.get(base, base.replace("_", " "))
-    return f"{label} opus" if rest == "" and "_opus" in name else label
+    for base in sorted(short, key=len, reverse=True):
+        if name == base:
+            return short[base]
+        if name.startswith(base + "_"):
+            return f"{short[base]} {name[len(base) + 1:].replace('_', ' ')}"
+    return name.replace("_", " ")
 
 
 class ClaudeSubscription(CliProvider):

@@ -78,13 +78,15 @@ def usage_meters(
     """
     out = Text()
     out.append("USAGE\n", style="bold")
-    bar = INNER - 11  # "5h " + bar + " 100%"
     if not quotas:
         out.append("\nSign in to a subscription\nto see its quota here.\n", style=MUTED)
     for name, color, windows, note in quotas:
         out.append(f"\n{name}\n", style=f"bold {color}")
+        width = min(max((len(label) + 1 for label, _ in windows), default=5), 12)
+        width = max(width, 5)
+        bar = INNER - width - 5  # label + bar + " 100%"
         for label, fraction in windows:
-            out.append(f"{label:<5}", style=MUTED)
+            out.append(f"{label[: width - 1]:<{width}}", style=MUTED)
             out.append(meter(fraction, bar), style=_heat(fraction))
             out.append(f"{fraction:>5.0%}\n")
         if note:
