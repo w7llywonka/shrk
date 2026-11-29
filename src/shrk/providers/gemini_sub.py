@@ -26,6 +26,7 @@ from .base import (
     ToolResult,
     TurnContext,
     Usage,
+    latest_images,
 )
 from .. import oscompat
 from .cli_engine import CliProvider, JsonLineProcess
@@ -72,6 +73,9 @@ class GeminiSubscription(CliProvider):
         full = prompt
         if history:
             full = render_transcript(history, "Earlier conversation") + "\n\n" + prompt
+        images = latest_images(ctx)
+        if images:
+            full += "\n\n" + " ".join(f"@{p}" for p in images)
         if ctx.system_prompt:
             full = f"<instructions>\n{ctx.system_prompt}\n</instructions>\n\n{full}"
 
@@ -79,6 +83,8 @@ class GeminiSubscription(CliProvider):
         argv += ["--approval-mode", self.cfg("approval_mode", "auto_edit")]
         if model and model != "default":
             argv += ["-m", model]
+        if images:
+            argv += ["--include-directories", str(Path(images[0]).parent)]
         argv += self.extra_args()
         stdin = None
         limit = ARGV_LIMIT

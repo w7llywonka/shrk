@@ -145,6 +145,10 @@ def plan_update(release: Release, find=None) -> Plan:
     direct = _direct_url()
     url = direct.get("url", "")
     in_pipx = "pipx" in Path(sys.prefix).as_posix().split("/") or "pipx" in sys.prefix.lower()
+    spec = f"git+https://github.com/{REPO}@{release.tag}"
+    editable = (direct.get("dir_info") or {}).get("editable", False)
+    if in_pipx and not editable and find("pipx"):
+        return Plan("pipx", [find("pipx"), "install", "--force", spec])
     if url.startswith("file:"):
         src = _local_source(url)
         if os.name == "nt":
@@ -152,9 +156,6 @@ def plan_update(release: Release, find=None) -> Plan:
         else:
             steps = f"cd {src} && git pull && ./install.sh"
         return Plan(f"installed from the folder {src}", None, f"Update the source and reinstall:\n  {steps}")
-    spec = f"git+https://github.com/{REPO}@{release.tag}"
-    if in_pipx and find("pipx"):
-        return Plan("pipx", [find("pipx"), "install", "--force", spec])
     return Plan("pip", None, f"Run:\n  {sys.executable} -m pip install --upgrade \"{spec}\"")
 
 

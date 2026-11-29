@@ -29,6 +29,7 @@ from .base import (
     ToolResult,
     TurnContext,
     Usage,
+    latest_images,
 )
 from .cli_engine import CliProvider, JsonLineProcess, run_capture
 from .summaries import summarize_args
@@ -164,6 +165,14 @@ class ChatGPTSubscription(CliProvider):
         effort = self.cfg("reasoning_effort", "default")
         if effort and effort != "default":
             argv += ["-c", f"model_reasoning_effort={effort}"]
+        speed = self.cfg("speed", "default")
+        tiers = {"standard": "default", "fast": "priority", "ultrafast": "ultrafast"}
+        if speed in tiers:
+            argv += ["-c", f'service_tier="{tiers[speed]}"']
+        if self.config.get("general.web_search", True):
+            argv += ["-c", 'web_search="live"']
+        for path in latest_images(ctx):
+            argv.append(f"--image={path}")  # attached form: -i would swallow the "-" prompt marker
         argv += self.extra_args()
         if resume:
             argv += ["resume", resume]

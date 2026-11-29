@@ -13,8 +13,41 @@ Screen {
     padding: 0 1;
 }
 
-#chat {
+#main {
     height: 1fr;
+    width: 100%;
+}
+
+.sidebar {
+    width: 32;  /* 28 columns of content inside the border and padding */
+    height: 100%;
+    padding: 1 1;
+    background: $surface;
+    overflow-y: hidden;
+}
+
+#left-panel {
+    border-right: tall $panel;
+}
+
+#right-panel {
+    border-left: tall $panel;
+}
+
+.narrow .sidebar,
+.no-sidebars .sidebar {
+    display: none;
+}
+
+#attachments {
+    max-width: 124;
+    height: 1;
+    margin: 0 2;
+}
+
+#chat {
+    width: 1fr;
+    height: 100%;
     align-horizontal: center;
     padding: 1 2 0 2;
     scrollbar-size-vertical: 1;

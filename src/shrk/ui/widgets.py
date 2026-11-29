@@ -186,9 +186,10 @@ class Waves(Static):
 
 
 class UserMessage(Static):
-    def __init__(self, text: str, ts: float | None = None, show_ts: bool = False) -> None:
+    def __init__(self, text: str, ts: float | None = None, show_ts: bool = False, images: list[str] | None = None) -> None:
         super().__init__(classes="user-msg")
         self.text = text
+        self.images = images or []
         self.ts = ts or time.time()
         self.show_ts = show_ts
 
@@ -196,6 +197,8 @@ class UserMessage(Static):
         t = Text()
         t.append("❯ ", style=f"bold {BODY}")
         t.append(self.text)
+        for i, name in enumerate(self.images, 1):
+            t.append(f"\n  📎 image {i}: {name}", style="dim")
         if self.show_ts:
             t.append("  " + time.strftime("%H:%M", time.localtime(self.ts)), style="dim")
         return t

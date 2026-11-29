@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 from typing import Any, AsyncIterator
 
 from ..config import DEFAULTS
@@ -27,6 +28,7 @@ from .base import (
     ToolResult,
     TurnContext,
     Usage,
+    latest_images,
 )
 from .cli_engine import CliProvider, JsonLineProcess, run_capture
 from .summaries import flatten_output, summarize_args
@@ -58,8 +60,20 @@ def family_of(model_id: str) -> str:
     return ""
 
 
+def window_label(name: str) -> str:
+    """'five_hour' -> '5h', 'seven_day_opus' -> '7d opus'."""
+    short = {"five_hour": "5h", "seven_day": "7d", "hour": "1h", "day": "1d"}
+    base, _, rest = name.partition("_opus")
+    label = short.get(base, base.replace("_", " "))
+    return f"{label} opus" if rest == "" and "_opus" in name else label
+
+
 class ClaudeSubscription(CliProvider):
     key = "claude"
+
+    def __init__(self, config, keys) -> None:
+        super().__init__(config, keys)
+        self.windows: dict[str, float] = {}  # quota label -> fraction used, from rate_limit_event
     name = "Claude"
     section = "claude"
     color = "#D97757"
@@ -108,6 +122,13 @@ class ClaudeSubscription(CliProvider):
         ]
         if model and model != "default":
             argv += ["--model", model]
+        effort = self.cfg("reasoning_effort", "default")
+        if effort != "default":
+            argv += ["--effort", effort]
+        if self.config.get("general.web_search", True):
+            argv += ["--allowedTools", "WebSearch,WebFetch"]
+        if images := latest_images(ctx):
+            argv += ["--add-dir", str(Path(images[0]).parent)]
         if resume:
             argv += ["--resume", resume]
         if ctx.system_prompt:
@@ -118,9 +139,30 @@ class ClaudeSubscription(CliProvider):
         native_id, unseen = ctx.session.unseen_by(self.key, upto=len(ctx.session.messages) - 1)
         if ctx.config.get("general.carry_context_on_switch", True) and unseen:
             prompt = render_transcript(unseen, "Earlier conversation with other models") + "\n\n" + prompt
+        images = latest_images(ctx)
+        if images:
+            prompt += "\n\nThe user attached these images. Look at them with the Read tool:\n" + "\n".join(images)
         proc = JsonLineProcess(self.build_argv(model, native_id, ctx), cwd=ctx.cwd, stdin_text=prompt)
         parser = ClaudeStreamParser()
         async for obj in proc:
+            if obj.get("type") == "rate_limit_event":
+                info = obj.get("rate_limit_info") or {}
+                used = info.get("utilization")
+                value = f"{used:.0%} used" if isinstance(used, (float, int)) else info.get("status", "unknown")
+                windows = info.get("unifiedWindows") or {}
+                readings = [
+                    f"{name} {window['utilization']:.0%} used"
+                    for name, window in windows.items()
+                    if isinstance(window, dict) and isinstance(window.get("utilization"), (int, float))
+                ] if isinstance(windows, dict) else []
+                summary = ", ".join(readings) or f"{info.get('rateLimitType', 'quota')} · {value}"
+                self.last_quota = f"Last reported {summary}"
+                if isinstance(windows, dict):
+                    for name, window in windows.items():
+                        if isinstance(window, dict) and isinstance(window.get("utilization"), (int, float)):
+                            self.windows[window_label(name)] = float(window["utilization"])
+                if isinstance(used, (float, int)):
+                    self.windows[window_label(info.get("rateLimitType") or "quota")] = float(used)
             for event in parser.feed(obj):
                 yield event
         if not parser.finished:

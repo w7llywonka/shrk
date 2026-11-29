@@ -14,6 +14,7 @@ from textual.screen import ModalScreen
 from textual.widget import Widget
 from textual.widgets import Button, Input, Label, Select, Static, Switch, TabbedContent, TabPane, TextArea
 
+from .. import __version__
 from ..config import CONFIG_FILE, DATA_DIR, DEFAULTS
 from ..keystore import KEY_NAMES, mask
 from .theme import BUILTIN_PREFERRED, CUSTOM_THEMES
@@ -134,6 +135,8 @@ class SettingsScreen(ModalScreen[None]):
                         yield self.row(Field("general.max_tool_rounds", "Max tool rounds per reply", "int", help="API/local models only"))
                         yield self.row(Field("general.system_prompt", "Custom instructions", "text", help="Added to every model's system prompt"))
                         yield self.row(Field("general.check_updates", "Check for updates", "bool", help="Look for a new shrk release once a day at startup (/update installs it)"))
+                        yield self.row(Field("general.web_search", "Web search", "bool", help="Let models search and read web pages (Claude, ChatGPT and API/local models)"))
+                        yield Button(f"Check for updates now (v{__version__})", id="check-update")
                         yield self.row(Field("github.repos_dir", "Folder for /repo clones", help="Repos you connect with /repo are cloned here unless you're already inside them"))
                 with TabPane("Appearance", id="appearance"):
                     with VerticalScroll():
@@ -144,6 +147,7 @@ class SettingsScreen(ModalScreen[None]):
                         yield self.row(Field("appearance.show_timestamps", "Show timestamps", "bool"))
                         yield self.row(Field("appearance.banner", "Show banner on new chat", "bool"))
                         yield self.row(Field("appearance.animations", "Animations", "bool", help="Waves, bobbing shark and bubbles. Applies on next start"))
+                        yield self.row(Field("appearance.sidebars", "Usage sidebars", "bool", help="Token graph on the left, usage meters on the right (needs a terminal at least 120 columns wide)"))
                         yield self.row(Field("appearance.logo", "Banner logo", "choice", [("Pixel shark", "shark"), ("Pixel kitten", "kitten"), ("None (wordmark only)", "none")], help="Shown on the next new chat (ctrl+n)"))
                 with TabPane("Subscriptions", id="subscriptions"):
                     with VerticalScroll():
@@ -310,7 +314,10 @@ class SettingsScreen(ModalScreen[None]):
     async def _button(self, event: Button.Pressed) -> None:
         bid = event.button.id or ""
         keys = self.app_ref.keys
-        if bid.startswith("login-"):
+        if bid == "check-update":
+            self.action_close()
+            self.app_ref.cmd_update()
+        elif bid.startswith("login-"):
             await self.app_ref.run_login(bid.removeprefix("login-"))
             self.refresh_sub_status()
         elif bid.startswith("logout-"):

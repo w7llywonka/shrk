@@ -15,7 +15,8 @@ from typing import Any, AsyncIterator
 
 import httpx
 
-from ..tools import BY_NAME, TOOLS, needs_permission
+from ..clipboard import image_block_data
+from ..tools import BY_NAME, needs_permission, tools_for
 from .base import (
     KIND_API,
     KIND_LOCAL,
@@ -38,7 +39,7 @@ from .summaries import summarize_args
 DEFAULT_SYSTEM = (
     "You are a capable assistant running inside shrk, a terminal app. "
     "The user's working directory is {cwd}. You can use the provided tools to read, "
-    "search and edit files and run shell commands there when it helps. "
+    "search and edit files, run shell commands, and search or fetch the web when it helps. "
     "Answer in GitHub-flavoured Markdown. Be concise."
 )
 
@@ -116,6 +117,7 @@ class ApiProvider(Provider):
     _model_cache: tuple[float, list[ModelInfo]] | None = None
 
     supports_tools = True
+    tools: list = []
 
     # -- subclass hooks ------------------------------------------------------
     def initial_messages(self, ctx: TurnContext, system: str) -> list[Any]:
@@ -137,6 +139,7 @@ class ApiProvider(Provider):
 
     async def stream(self, prompt: str, model: str, ctx: TurnContext) -> AsyncIterator[Event]:
         system = self.system_prompt(ctx)
+        self.tools = tools_for(ctx.config)
         state = self.initial_messages(ctx, system)
         mode = ctx.config.get("agent.permission_mode", "ask")
         use_tools = self.supports_tools
@@ -249,7 +252,14 @@ class AnthropicAPI(ApiProvider):
             role = "user" if m.role == "user" else "assistant"
             if not m.content:
                 continue
-            if msgs and msgs[-1]["role"] == role:
+            blocks = []
+            for path in m.images if role == "user" else []:
+                if data := image_block_data(path):
+                    blocks.append({"type": "image", "source": {"type": "base64", "media_type": data[0], "data": data[1]}})
+            if blocks:
+                blocks.append({"type": "text", "text": m.content})
+                msgs.append({"role": role, "content": blocks})
+            elif msgs and msgs[-1]["role"] == role and isinstance(msgs[-1]["content"], str):
                 msgs[-1]["content"] += "\n\n" + m.content
             else:
                 msgs.append({"role": role, "content": m.content})
@@ -264,7 +274,7 @@ class AnthropicAPI(ApiProvider):
             "stream": True,
         }
         if use_tools:
-            body["tools"] = [t.anthropic_schema() for t in TOOLS]
+            body["tools"] = [t.anthropic_schema() for t in self.tools]
         blocks: dict[int, dict[str, Any]] = {}
         usage = Usage()
         async with client.stream("POST", f"{self.base_url}/v1/messages", headers=self.headers(), json=body) as r:
@@ -351,6 +361,7 @@ class OpenAICompat(ApiProvider):
         self.extra_headers = extra_headers or {}
         self._api_key = api_key
         self._model_cache = None
+        self.vision: dict[str, bool] = {}  # model id -> reads images, when the catalogue says
 
     @property
     def base_url(self) -> str:
@@ -415,6 +426,9 @@ class OpenAICompat(ApiProvider):
                     note = "free" if p_in == 0 and p_out == 0 else f"${p_in:.2f}/${p_out:.2f} per M"
                 except (TypeError, ValueError):
                     pass
+            modalities = (m.get("architecture") or {}).get("input_modalities")
+            if isinstance(modalities, list):
+                self.vision[mid] = "image" in modalities
             out.append(ModelInfo(self.key, mid, m.get("name") or mid, note))
         favorites = self.config.get(f"api.{self.key}.favorites", []) or []
         out.sort(key=lambda mi: (mi.id not in favorites, mi.id))
@@ -423,7 +437,15 @@ class OpenAICompat(ApiProvider):
     def initial_messages(self, ctx: TurnContext, system: str) -> list[Any]:
         msgs: list[dict[str, Any]] = [{"role": "system", "content": system}]
         for m in ctx.session.messages:
-            if m.content:
+            if not m.content:
+                continue
+            parts = []
+            for path in m.images if m.role == "user" else []:
+                if data := image_block_data(path):
+                    parts.append({"type": "image_url", "image_url": {"url": f"data:{data[0]};base64,{data[1]}"}})
+            if parts:
+                msgs.append({"role": "user", "content": [*parts, {"type": "text", "text": m.content}]})
+            else:
                 msgs.append({"role": "user" if m.role == "user" else "assistant", "content": m.content})
         return msgs
 
@@ -432,7 +454,7 @@ class OpenAICompat(ApiProvider):
         if self.include_usage:
             body["stream_options"] = {"include_usage": True}
         if use_tools:
-            body["tools"] = [t.openai_schema() for t in TOOLS]
+            body["tools"] = [t.openai_schema() for t in self.tools]
         calls: dict[int, PendingCall] = {}
         usage = Usage(billed=self.kind != KIND_LOCAL)
         async with client.stream("POST", f"{self.base_url}/chat/completions", headers=self.headers(), json=body) as r:

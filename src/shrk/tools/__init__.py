@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable
 
 from .. import oscompat
+from . import web
 
 MAX_OUTPUT = 30_000
 
@@ -294,9 +295,31 @@ TOOLS: list[Tool] = [
         EXEC,
         bash,
     ),
+    Tool(
+        "web_search",
+        "Search the web. Returns titles, URLs and snippets. Use web_fetch to read a result.",
+        _obj({"query": {"type": "string"}, "count": {"type": "integer", "description": "results, 1-10 (default 6)"}}, ["query"]),
+        READ,
+        web.web_search,
+    ),
+    Tool(
+        "web_fetch",
+        "Fetch a web page or text file by URL and return its readable text.",
+        _obj({"url": {"type": "string"}, "max_chars": {"type": "integer", "description": "default 20000"}}, ["url"]),
+        READ,
+        web.web_fetch,
+    ),
 ]
 
+WEB_TOOLS = {"web_search", "web_fetch"}
 BY_NAME = {t.name: t for t in TOOLS}
+
+
+def tools_for(config) -> list[Tool]:
+    """Tools offered to API/local models; web access can be switched off."""
+    if config.get("general.web_search", True):
+        return list(TOOLS)
+    return [t for t in TOOLS if t.name not in WEB_TOOLS]
 
 
 def needs_permission(mode: str, risk: str) -> str:

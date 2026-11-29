@@ -112,3 +112,44 @@ async def test_slash_popup_and_help(tmp_path):
         await pilot.press("enter")
         await pilot.pause()
         assert isinstance(app.screen, InfoDialog)
+
+
+async def test_usage_and_tuning_commands(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    app = make_app(tmp_path)
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        notes = []
+        monkeypatch.setattr(app, "note", lambda text, *args: notes.append(str(text)))
+        app.run_command("/model", "chatgpt:default")
+        app.run_command("/effort", "medium")
+        app.run_command("/speed", "fast")
+        app.run_command("/speed", "unknown")
+        provider = app.registry.get("chatgpt")
+        argv = provider.build_argv("default", SimpleNamespace(cwd=str(tmp_path)), "thread")
+        assert 'service_tier="priority"' in argv
+        assert "model_reasoning_effort=medium" in argv
+        app.run_command("/usage", "")
+        await app.workers.wait_for_complete()
+        assert any("Codex CLI unavailable" in line for line in notes)
+
+
+async def test_settings_update_button_checks_on_demand(tmp_path, monkeypatch):
+    from textual.widgets import Button
+    from shrk import updater
+    from shrk.ui.dialogs import ConfirmDialog
+
+    app = make_app(tmp_path)
+
+    async def latest():
+        return updater.Release("0.2.0", "v0.2.0", "https://example.org/release", "")
+
+    monkeypatch.setattr(updater, "latest_release", latest)
+    monkeypatch.setattr(updater, "plan_update", lambda release: updater.Plan("pipx", ["pipx"]))
+    async with app.run_test() as pilot:
+        app.run_command("/settings", "general")
+        await pilot.pause()
+        app.screen.query_one("#check-update", Button).press()
+        await pilot.pause()
+        assert isinstance(app.screen, ConfirmDialog)

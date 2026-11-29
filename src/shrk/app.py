@@ -19,10 +19,14 @@ from rich.text import Text
 from textual import on, work
 from textual.app import App, ComposeResult, SuspendNotSupported, SystemCommand
 from textual.binding import Binding
-from textual.containers import VerticalScroll
+from textual.containers import Horizontal, VerticalScroll
 from textual.widgets import Footer, Input, OptionList, Static
 
-from . import __version__, github, oscompat, updater
+from . import __version__, clipboard, github, oscompat, updater
+from . import usage as usage_log
+from .usage import codex_usage, openrouter_balance
+from .providers.codex_sub import known_efforts
+from .providers.vision import can_read_images
 from .commands import BY_NAME, COMMANDS, parse, popup_entries
 from .config import Config
 from .keystore import KEY_NAMES, SecretStore
@@ -45,6 +49,7 @@ from .providers.registry import Registry, slug
 from .session import Message, Session
 from .ui.dialogs import ConfirmDialog, HistoryPicker, InfoDialog, PermissionDialog, RepoPicker, TextPrompt
 from .ui.model_picker import ModelPicker
+from .ui.panels import SidePanel, token_graph, usage_meters
 from .ui.settings import SettingsScreen
 from .ui.theme import BUILTIN_PREFERRED, CUSTOM_THEMES, OLD_THEME_NAMES
 from .ui.widgets import AssistantMessage, Banner, CommandPopup, NoticeLine, StatusBar, UserMessage, Waves
@@ -120,6 +125,8 @@ class ShrkApp(App):
         self.busy = False
         self.always_allowed: set[str] = set()
         self.turn_usage = ""
+        self.pending_images: list[str] = []
+        self.remote_quota: dict[str, Any] = {}  # provider key -> windows / note fetched from the account
         for theme in CUSTOM_THEMES:
             self.register_theme(theme)
 
@@ -134,17 +141,24 @@ class ShrkApp(App):
     # ------------------------------------------------------------ layout
     def compose(self) -> ComposeResult:
         yield StatusBar(id="topbar")
-        yield VerticalScroll(id="chat")
+        with Horizontal(id="main"):
+            yield SidePanel(id="left-panel")
+            yield VerticalScroll(id="chat")
+            yield SidePanel(id="right-panel")
         yield CommandPopup(id="popup")
+        yield Static("", id="attachments")
         yield Waves(animate=bool(self.config.get("appearance.animations", True)), id="waves")
         yield PromptInput(placeholder="Message…   / for commands · ctrl+k model · ctrl+s settings", id="prompt")
         yield Footer()
 
     async def on_mount(self) -> None:
         self.query_one("#popup").display = False
+        self.query_one("#attachments").display = False
         self.apply_config(rebuild=False)
         await self.new_chat()
         self.query_one("#prompt").focus()
+        self.refresh_panels()
+        self.fetch_quotas()
         if getattr(self.config, "load_error", ""):
             self.note(self.config.load_error, "warning")
         self.check_providers()
@@ -166,6 +180,7 @@ class ShrkApp(App):
                 banner.refresh()
         self.set_class(bool(self.config.get("appearance.compact")), "compact")
         self.set_class(not self.config.get("appearance.show_tool_output", True), "hide-tools")
+        self.set_class(not self.config.get("appearance.sidebars", True), "no-sidebars")
         if rebuild:
             self.registry.rebuild()
             self.check_providers()
@@ -233,6 +248,9 @@ class ShrkApp(App):
         self.session = Session(cwd=self.cwd)
         self.always_allowed.clear()
         self.turn_usage = ""
+        self.pending_images.clear()
+        self.show_attachments()
+        self.refresh_panels()
         await self.chat.remove_children()  # must finish before re-mounting #banner / #provider-summary
         if self.config.get("appearance.banner", True):
             self.chat.mount(Banner(f"v{__version__} · Claude · ChatGPT · Gemini · OpenRouter · local", mascot=self.config.get("appearance.logo", "shark"),
@@ -281,7 +299,110 @@ class ShrkApp(App):
 
     def on_resize(self, event) -> None:
         self.set_class(self.size.height >= 40, "tall")
+        self.set_class(self.size.width < 120, "narrow")  # no room for the side panels
         self.render_provider_cards()
+
+    # ------------------------------------------------------------ side panels
+    def refresh_panels(self) -> None:
+        providers = {p.key: p for p in self.registry.ordered()}
+        colors = {k: p.color for k, p in providers.items()}
+        names = {k: p.name for k, p in providers.items()}
+        try:
+            left = self.query_one("#left-panel", SidePanel)
+            right = self.query_one("#right-panel", SidePanel)
+        except Exception:
+            return  # not mounted yet
+        left.update(token_graph(usage_log.read_log(), colors, names))
+        quotas = []
+        claude = providers.get("claude")
+        claude_windows = dict(getattr(claude, "windows", None) or {})
+        if claude_windows:
+            quotas.append(("Claude", claude.color, sorted(claude_windows.items()), ""))
+        chatgpt = providers.get("chatgpt")
+        if chatgpt and self.remote_quota.get("chatgpt"):
+            quotas.append(("ChatGPT", chatgpt.color, self.remote_quota["chatgpt"], ""))
+        for key in ("openrouter",):
+            if providers.get(key) and self.remote_quota.get(key):
+                quotas.append((providers[key].name, providers[key].color, [], self.remote_quota[key]))
+        per_provider: dict[str, int] = {}
+        for m in self.session.messages:
+            if m.role == "assistant" and m.tokens:
+                per_provider[m.provider] = per_provider.get(m.provider, 0) + m.tokens
+        chat = [(names.get(k, k), colors.get(k, "#888888"), t) for k, t in per_provider.items()]
+        right.update(usage_meters(quotas, chat))
+
+    @work(exclusive=True, group="quotas")
+    async def fetch_quotas(self) -> None:
+        """Ask the accounts how much of their quota is used (quietly; failures just leave the panel as is)."""
+        providers = {p.key: p for p in self.registry.ordered()}
+        chatgpt = providers.get("chatgpt")
+        if chatgpt and chatgpt.enabled and chatgpt.binary:
+            try:
+                readings = await asyncio.wait_for(usage_log.codex_windows(chatgpt.binary), 10)
+                self.remote_quota["chatgpt"] = [(label if name == "Codex" else f"{name} {label}", pct / 100) for name, label, pct in readings or []]
+            except (OSError, ValueError, asyncio.TimeoutError, AttributeError, TypeError):
+                pass
+        router = providers.get("openrouter")
+        key = self.keys.get("openrouter") if router else None
+        if router and key:
+            try:
+                self.remote_quota["openrouter"] = await openrouter_balance(router.base_url, key)
+            except (OSError, ValueError, TypeError, KeyError):
+                pass
+        self.refresh_panels()
+
+    # ------------------------------------------------------------ images
+    def _vision_ok(self) -> tuple[bool, str]:
+        resolved = self.registry.resolve(self.model_ref)
+        if not resolved:
+            return False, "Pick a model first."
+        provider, model = resolved
+        if can_read_images(provider.key, model, getattr(provider, "vision", None)):
+            return True, ""
+        return False, f"{provider.name} · {model} can't read images. Switch models with ctrl+k."
+
+    def show_attachments(self) -> None:
+        bar = self.query_one("#attachments", Static)
+        bar.display = bool(self.pending_images)
+        if self.pending_images:
+            names = "  ".join(f"[{i}] {Path(p).name}" for i, p in enumerate(self.pending_images, 1))
+            bar.update(Text(f" 📎 {names}   — sent with your next message · /image clear to remove", style="dim"))
+
+    def add_image(self, path: Path) -> None:
+        self.pending_images.append(str(path))
+        self.show_attachments()
+
+    async def action_paste_image(self) -> None:
+        ok, why = self._vision_ok()
+        if not ok:
+            self.notify(why, severity="warning")
+            return
+        path, why = await clipboard.read_clipboard_image()
+        if not path:
+            self.notify(why, severity="warning")
+            return
+        self.add_image(path)
+        self.notify(f"Attached image {len(self.pending_images)}. It goes with your next message.")
+
+    def cmd_image(self, arg: str) -> None:
+        arg = arg.strip()
+        if arg == "clear":
+            self.pending_images.clear()
+            self.show_attachments()
+            self.note("Removed pending images.")
+        elif not arg:
+            self.note("alt+v pastes an image from the clipboard. /image <file> attaches a file, /image clear removes them.")
+        else:
+            ok, why = self._vision_ok()
+            if not ok:
+                self.note(why, "warning")
+                return
+            path, why = clipboard.attach_file(arg, self.cwd)
+            if not path:
+                self.note(why, "warning")
+                return
+            self.add_image(path)
+            self.note(f"Attached {Path(arg).name}. It goes with your next message.")
 
     # ------------------------------------------------------------ input
     @on(Input.Changed, "#prompt")
@@ -343,8 +464,14 @@ class ShrkApp(App):
             return
         provider, model = resolved
         session = self.session  # a new chat / loaded chat mid-turn must not receive this reply
-        session.add(Message("user", text))
-        await self.add_widget(UserMessage(text, show_ts=self.config.get("appearance.show_timestamps", False)))
+        images, self.pending_images = self.pending_images, []
+        self.show_attachments()
+        if images and not self._vision_ok()[0]:
+            self.note(f"{provider.name} · {model} can't read images, so they were not sent.", "warning")
+            images = []
+        session.add(Message("user", text, images=images))
+        await self.add_widget(UserMessage(text, images=[Path(i).name for i in images],
+                                          show_ts=self.config.get("appearance.show_timestamps", False)))
         widget = AssistantMessage(provider.name, self.registry.exact_model(provider.key, model), provider.color, provider.icon,
                                   show_thinking=self.config.get("appearance.show_thinking", True))
         await self.add_widget(widget)
@@ -411,9 +538,11 @@ class ShrkApp(App):
             if cancelled:
                 foot.append("  · stopped", style="bold yellow")
             await widget.finish(foot)
-            session.add(Message("assistant", widget.text, provider.key, model, tools=tools, exact_model=exact_model))
+            session.add(Message("assistant", widget.text, provider.key, model, tools=tools, exact_model=exact_model,
+                                tokens=(usage.input_tokens + usage.output_tokens) or None))
             if native_id:
                 session.mark_seen(provider.key, native_id)
+            usage_log.log_turn(provider.key, exact_model, usage.input_tokens, usage.output_tokens)
             if self.config.get("general.save_history", True):
                 try:
                     session.save()
@@ -422,6 +551,9 @@ class ShrkApp(App):
             self.turn_usage = foot.plain
             self.busy = False
             self.update_status()
+            self.refresh_panels()
+            if provider.key in ("chatgpt", "openrouter"):
+                self.fetch_quotas()
             self.chat.scroll_end(animate=False)
 
     def action_cancel(self) -> None:
@@ -446,6 +578,10 @@ class ShrkApp(App):
             "/clear": lambda a: self.chat.remove_children(),
             "/theme": self.cmd_theme,
             "/cd": self.cmd_cd,
+            "/usage": lambda a: self.cmd_usage(),
+            "/image": self.cmd_image,
+            "/effort": lambda a: self.cmd_tuning("effort", a),
+            "/speed": lambda a: self.cmd_tuning("speed", a),
             "/doctor": lambda a: self.cmd_doctor(),
             "/update": self.cmd_update,
             "/help": lambda a: self.cmd_help(),
@@ -458,6 +594,58 @@ class ShrkApp(App):
         result = handler(arg)
         if asyncio.iscoroutine(result):
             asyncio.ensure_future(result)
+
+    def cmd_tuning(self, setting: str, arg: str) -> None:
+        provider = "chatgpt" if setting == "speed" else self._current_sub()
+        if provider not in ("chatgpt", "claude"):
+            self.note("Select a ChatGPT or Claude subscription model to change reasoning effort.")
+            return
+        if setting == "speed":
+            choices = ["default", "standard", "fast", "ultrafast"]
+            field = "speed"
+        else:
+            levels = known_efforts() if provider == "chatgpt" else ["low", "medium", "high", "xhigh", "max"]
+            choices = ["default", *levels]
+            field = "reasoning_effort"
+        path = f"subscriptions.{provider}.{field}"
+        value = arg.strip().lower()
+        if value not in choices:
+            current = self.config.get(path, "default")
+            self.note(Text(f"{provider} {setting} is {current}. Choose /{setting} " + "|".join(choices)))
+            return
+        self.config.set(path, value)
+        self.config.save()
+        self.note(f"{provider} {setting} set to {value} for future turns.")
+
+    @work(exclusive=True, group="usage")
+    async def cmd_usage(self) -> None:
+        self.note("Checking usage…")
+        async def reading(p):
+            if p.key == "chatgpt":
+                try:
+                    return await asyncio.wait_for(codex_usage(p.binary), 10)
+                except (OSError, ValueError, asyncio.TimeoutError, AttributeError, TypeError):
+                    return "Quota unavailable · check /status in Codex"
+            if p.key == "claude":
+                return getattr(p, "last_quota", "") or "Check /usage in Claude Code"
+            if p.key == "gemini":
+                return "Check /stats in Gemini CLI"
+            key = self.keys.get("gemini" if p.key == "google" else p.key)
+            if not key:
+                return "No API key configured"
+            if p.key == "openrouter":
+                return await openrouter_balance(p.base_url, key)
+            return "Balance unavailable · see provider billing dashboard"
+
+        providers = [p for p in self.registry.ordered() if p.kind in ("subscription", "api")]
+        results = await asyncio.gather(*(reading(p) for p in providers))
+        report = Text("Usage", style="bold")
+        for p, result in zip(providers, results):
+            report.append(f"\n{p.name} · {result}", style="none")
+            turns = [m for m in self.session.messages if m.provider == p.key and m.tokens is not None]
+            if p.kind == KIND_SUBSCRIPTION and turns:
+                report.append(f" · {sum(m.tokens for m in turns):,} recorded tokens in this chat", style="dim")
+        self.note(report)
 
     def set_model(self, ref: str) -> None:
         resolved = self.registry.resolve(ref)
@@ -524,6 +712,9 @@ class ShrkApp(App):
         self.session = session
         self.always_allowed.clear()  # "always allow" was for the previous chat
         self.turn_usage = ""
+        self.pending_images.clear()
+        self.show_attachments()
+        self.refresh_panels()
         await self.chat.remove_children()
         self._render_session()
         if session.cwd and Path(session.cwd).is_dir():
@@ -537,7 +728,8 @@ class ShrkApp(App):
     async def _render_session(self) -> None:
         for m in self.session.messages:
             if m.role == "user":
-                await self.chat.mount(UserMessage(m.content, m.ts, self.config.get("appearance.show_timestamps", False)))
+                await self.chat.mount(UserMessage(m.content, m.ts, self.config.get("appearance.show_timestamps", False),
+                                                  images=[Path(i).name for i in m.images]))
             else:
                 p = self.registry.get(m.provider)
                 w = AssistantMessage(p.name if p else m.provider, m.exact_model or m.model, p.color if p else "#888", p.icon if p else "●")
@@ -930,6 +1122,7 @@ def build_app(config: Config, cwd: str, model: str | None = None) -> ShrkApp:
         Binding(key("settings", "ctrl+s"), "settings", "Settings", priority=True),
         Binding(key("new_chat", "ctrl+n"), "new_chat", "New", priority=True),
         Binding(key("history", "ctrl+r"), "history", "History", priority=True),
+        Binding(key("paste_image", "alt+v"), "paste_image", "Paste image", priority=True),
         Binding(key("cancel", "escape"), "cancel", "Stop", show=False),
         Binding("ctrl+q", "quit", "Quit", priority=True),
     ]

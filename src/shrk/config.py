@@ -44,6 +44,7 @@ DEFAULTS: dict[str, Any] = {
         "max_tool_rounds": 25,
         "carry_context_on_switch": True,
         "check_updates": True,
+        "web_search": True,
     },
     "appearance": {
         "theme": "shrk",
@@ -54,6 +55,7 @@ DEFAULTS: dict[str, Any] = {
         "show_tool_output": True,
         "banner": True,
         "animations": True,
+        "sidebars": True,  # token graph (left) and usage meters (right) on wide terminals
     },
     "github": {
         # where /repo clones repos that aren't already checked out
@@ -116,6 +118,7 @@ DEFAULTS: dict[str, Any] = {
         "settings": "ctrl+s",
         "new_chat": "ctrl+n",
         "history": "ctrl+r",
+        "paste_image": "alt+v",
         "cancel": "escape",
     },
 }

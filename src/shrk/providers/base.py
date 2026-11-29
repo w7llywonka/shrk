@@ -88,6 +88,12 @@ class TurnContext:
     system_prompt: str = ""
 
 
+def latest_images(ctx: Any) -> list[str]:
+    """Image files attached to the message being answered."""
+    messages = getattr(getattr(ctx, "session", None), "messages", None)
+    return list(messages[-1].images) if messages else []
+
+
 # ---------------------------------------------------------------- models
 
 

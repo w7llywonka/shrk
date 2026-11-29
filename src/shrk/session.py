@@ -30,6 +30,8 @@ class Message:
     ts: float = field(default_factory=time.time)
     tools: list[dict[str, Any]] = field(default_factory=list)  # summary of tool calls
     exact_model: str = ""  # what the provider actually ran, e.g. claude-opus-5-5
+    tokens: int | None = None
+    images: list[str] = field(default_factory=list)  # attached image files (user messages)
 
 
 @dataclass
@@ -96,7 +98,8 @@ def render_transcript(messages: list[Message], label: str = "Earlier conversatio
     lines = [f"<{label.lower().replace(' ', '_')}>"]
     for m in messages:
         if m.role == "user":
-            lines.append(f"User: {m.content}")
+            shown = "".join(f"\n[attached image: {Path(i).name}]" for i in m.images)
+            lines.append(f"User: {m.content}{shown}")
         else:
             who = f"{m.provider}/{m.model}" if m.provider else "assistant"
             lines.append(f"Assistant ({who}): {m.content}")

@@ -43,6 +43,7 @@ def test_plan_linux_binary(monkeypatch):
 def test_plan_local_folder_is_manual(monkeypatch):
     monkeypatch.setattr(sys, "frozen", False, raising=False)
     monkeypatch.setattr(updater, "_direct_url", lambda: {"url": "file:///home/me/shrk", "dir_info": {}})
+    monkeypatch.setattr(sys, "prefix", "/tmp/dev")
     plan = plan_update(REL, find=fake_find)
     assert plan.command is None and "/home/me/shrk" in plan.manual
 
@@ -58,3 +59,14 @@ def test_plan_pipx_git(monkeypatch):
 def test_short_notes():
     notes = "## What's Changed\n* Add /update by @w7llywonka in https://github.com/x/y/pull/1\n\n**Full Changelog**: https://x"
     assert short_notes(notes) == "What's Changed\n* Add /update"
+
+
+def test_local_pipx_install_can_upgrade_without_changing_checkout(monkeypatch):
+    monkeypatch.setattr(sys, "prefix", "/home/me/.local/share/pipx/venvs/shrk-cli")
+    direct = {"url": "file:///home/me/shrk", "dir_info": {}}
+    monkeypatch.setattr(updater, "_direct_url", lambda: direct)
+    assert plan_update(REL, find=fake_find).command == [
+        "/usr/bin/pipx", "install", "--force", "git+https://github.com/w7llywonka/shrk@v0.2.0"
+    ]
+    direct["dir_info"]["editable"] = True
+    assert plan_update(REL, find=fake_find).command is None

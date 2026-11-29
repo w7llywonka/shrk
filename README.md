@@ -108,12 +108,19 @@ Then run `shrk`. You can also pass a working directory and model, e.g. `shrk ~/p
 | `/import <file.gguf \| url>` | Add a local model |
 | `/new`, `/history` | New chat (`ctrl+n`), resume a saved one (`ctrl+r`) |
 | `/theme [name]` | `shrk` (ocean, default), `shrk-light`, `shrk-reef`, tokyo-night, catppuccin, nord, gruvbox, dracula…; turn the waves and bubbles off in `/settings` → Appearance → Animations |
-| `/update` | Check for a new version and install it (also `shrk --update`) |
+| `/update` | Check for and install a newer release. Also available in Settings → General → Check for updates now, or with `shrk --update`. |
+| `/image <file \| clear>` | Attach an image to your next message. `alt+v` pastes one from the clipboard (needs `wl-clipboard` or `xclip` on Linux). Only offered for models that can read images. |
+| `/usage` | Subscription quotas where reported, recorded chat tokens, and available API balances |
+| `/effort [level]` | Show or change reasoning effort for the active Claude or ChatGPT subscription |
+| `/speed [mode]` | Show or change ChatGPT speed. Standard, Fast, and Ultrafast depend on model and plan. Use `default` to inherit Codex settings. |
 | `/cd <dir>`, `/clear`, `/doctor`, `/help`, `/exit` | |
 
 - Press `esc` to stop a reply.
 - `ctrl+p` opens the command palette.
 - `ctrl+q` quits.
+- `alt+v` attaches the image on your clipboard to your next message.
+- Models can search the web. Claude and ChatGPT use their built-in search, and API and local models get `web_search` and `web_fetch` tools. Turn it off in `/settings` → General → Web search.
+- On terminals at least 120 columns wide, the left panel graphs your total token use per day and the right panel shows quota meters and this chat's tokens. Hide them in `/settings` → Appearance → Usage sidebars.
 
 Model refs take the form `provider:model`. For example: `claude:opus`, `chatgpt:default`, `gemini:gemini-2.5-pro`, `openrouter:deepseek/deepseek-chat`, `local-ollama:llama3.2:latest`.
 
