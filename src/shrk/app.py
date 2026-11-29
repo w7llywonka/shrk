@@ -288,7 +288,7 @@ class ShrkApp(App):
             body.append(st.detail if st.ready else hint, style="" if st.ready else "dim")
             cards.append(Panel(body, box=box.ROUNDED, border_style=p.color if st.ready else "grey30",
                                padding=(0, 1), width=34, height=4))
-        per_row = max(1, min(len(cards), (self.size.width - 6) // 35, 4))
+        per_row = max(1, min(len(cards), (self.size.width - (0 if self.has_class('narrow') or self.has_class('no-sidebars') else 64) - 6) // 35, 4))
         grid = Table.grid(padding=(0, 1))
         for _ in range(per_row):
             grid.add_column()
@@ -300,8 +300,9 @@ class ShrkApp(App):
             pass
 
     def on_resize(self, event) -> None:
-        self.set_class(self.size.height >= 40, "tall")
-        self.set_class(self.size.width < 120, "narrow")  # no room for the side panels
+        size = event.size  # self.size can still be the previous size here, which made the panels lag a resize behind
+        self.set_class(size.height >= 40, "tall")
+        self.set_class(size.width < 150, "narrow")  # no room for the side panels (they take 64 columns, the banner needs ~90)
         self.render_provider_cards()
 
     # ------------------------------------------------------------ side panels
