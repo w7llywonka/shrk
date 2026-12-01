@@ -29,7 +29,7 @@ from .usage import codex_usage, openrouter_balance
 from .providers.claude_sub import window_label
 from .providers.codex_sub import known_efforts
 from .providers.vision import can_read_images
-from .commands import BY_NAME, COMMANDS, parse, popup_entries
+from .commands import BY_NAME, COMMANDS, goal_prompt, parse, popup_entries
 from .config import Config
 from .keystore import KEY_NAMES, SecretStore
 from .providers.base import (
@@ -467,7 +467,7 @@ class ShrkApp(App):
         return choice in ("allow", "always")
 
     @work(exclusive=True, group="turn")
-    async def run_turn(self, text: str) -> None:
+    async def run_turn(self, text: str, shown: str | None = None) -> None:
         resolved = self.registry.resolve(self.model_ref)
         if not resolved:
             self.note(f"Unknown model {self.model_ref!r}. Use /model to pick one.", "error")
@@ -480,7 +480,7 @@ class ShrkApp(App):
             self.note(f"{provider.name} · {model} can't read images, so they were not sent.", "warning")
             images = []
         session.add(Message("user", text, images=images))
-        await self.add_widget(UserMessage(text, images=[Path(i).name for i in images],
+        await self.add_widget(UserMessage(shown or text, images=[Path(i).name for i in images],
                                           show_ts=self.config.get("appearance.show_timestamps", False)))
         widget = AssistantMessage(provider.name, self.registry.exact_model(provider.key, model), provider.color, provider.icon,
                                   show_thinking=self.config.get("appearance.show_thinking", True))
@@ -583,6 +583,7 @@ class ShrkApp(App):
             "/logout": self.cmd_logout,
             "/key": self.cmd_key,
             "/import": self.cmd_import,
+            "/goal": self.cmd_goal,
             "/new": lambda a: self.action_new_chat(),
             "/history": lambda a: self.action_history(),
             "/clear": lambda a: self.chat.remove_children(),
@@ -604,6 +605,16 @@ class ShrkApp(App):
         result = handler(arg)
         if asyncio.iscoroutine(result):
             asyncio.ensure_future(result)
+
+    def cmd_goal(self, arg: str) -> None:
+        goal = arg.strip()
+        if not goal:
+            self.note(Text("Usage: /goal <what you want achieved> — the model plans it and keeps working until it's done."))
+            return
+        if self.busy:
+            self.notify("Still working — press esc to stop first", severity="warning")
+            return
+        self.run_turn(goal_prompt(goal), shown=f"/goal {goal}")
 
     def cmd_tuning(self, setting: str, arg: str) -> None:
         provider = "chatgpt" if setting == "speed" else self._current_sub()

@@ -106,6 +106,7 @@ Then run `shrk`. You can also pass a working directory and model, e.g. `shrk ~/p
 | `/repo [owner/name \| url \| off]` | Connect a GitHub repo to this chat (clones it if needed) |
 | `/key <provider>` | Add an API key |
 | `/import <file.gguf \| url>` | Add a local model |
+| `/goal <what you want>` | Hand the model a goal: it states how it will know it's done, plans, works through it with its tools and verifies the result, rather than treating it as a one-off question |
 | `/new`, `/history` | New chat (`ctrl+n`), resume a saved one (`ctrl+r`) |
 | `/theme [name]` | `shrk` (ocean, default), `shrk-light`, `shrk-reef`, tokyo-night, catppuccin, nord, gruvbox, dracula…; turn the waves and bubbles off in `/settings` → Appearance → Animations |
 | `/update` | Check for and install a newer release. Also available in Settings → General → Check for updates now, or with `shrk --update`. |

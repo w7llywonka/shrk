@@ -153,3 +153,20 @@ async def test_settings_update_button_checks_on_demand(tmp_path, monkeypatch):
         app.screen.query_one("#check-update", Button).press()
         await pilot.pause()
         assert isinstance(app.screen, ConfirmDialog)
+
+
+async def test_goal_command(tmp_path, monkeypatch):
+    from shrk.commands import goal_prompt, parse
+
+    assert parse("/goal fix the build") == ("/goal", "fix the build")
+    app = make_app(tmp_path)
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        notes, turns = [], []
+        monkeypatch.setattr(app, "note", lambda text, *args: notes.append(str(text)))
+        monkeypatch.setattr(app, "run_turn", lambda text, shown=None: turns.append((text, shown)))
+        app.run_command("/goal", "")
+        assert notes and not turns  # no goal given -> usage hint, nothing sent
+        app.run_command("/goal", "make the tests pass")
+        assert turns == [(goal_prompt("make the tests pass"), "/goal make the tests pass")]
+        assert turns[0][0].startswith("Goal: make the tests pass")
